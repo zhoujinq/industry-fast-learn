@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>陌生行业速学</title>
+<link rel="preconnect" href="https://miaoda.feishu.cn">
+<link href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#EEF0EC; --surface:#F8F9F7; --ink:#16191A; --muted:#63696B;
+  --line:#CDD2CA; --hair:#DFE3DC; --mark:#C2410C;
+  --d1:#22333A; --d2:#2E424B; --d3:#3D555F; --d4:#526C77; --d5:#7A929C;
+  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif;
+  --sans:"Noto Sans SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--paper);color:var(--ink);font:16px/1.75 var(--sans);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;min-height:100vh}
+a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);
+  text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{text-decoration-color:var(--mark);color:var(--mark)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.serif{font-family:var(--serif);font-weight:700;letter-spacing:.01em}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono);font-size:.82em;letter-spacing:.02em}
+
+/* ── 顶栏 ───────────────────────────────────────── */
+.top{position:sticky;top:0;z-index:20;background:var(--paper);
+  border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:20px;height:56px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;white-space:nowrap}
+.brand b{color:var(--mark);font-weight:700}
+.meta{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+.steps{display:flex;gap:2px;margin-left:auto}
+.step{display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:13px;
+  color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
+.step i{font-style:normal;font-family:var(--mono);font-size:11px;opacity:.7}
+.step.on{color:var(--ink);border-bottom-color:var(--mark);font-weight:500}
+.step.done{color:var(--ink)}
+.step:not(:last-child)::after{content:"";width:14px;height:1px;background:var(--line);margin-left:6px}
+.step:not(.on):not(.done){opacity:.55}
+
+/* ── 通用块 ─────────────────────────────────────── */
+.stage{padding:44px 0 96px}
+.lede{font-size:13px;color:var(--muted);font-family:var(--mono);letter-spacing:.04em;
+  margin-bottom:10px}
+h1{font-family:var(--serif);font-weight:700;font-size:30px;line-height:1.35;letter-spacing:.01em}
+h2{font-family:var(--serif);font-weight:700;font-size:21px;line-height:1.4}
+.goal{margin:10px 0 30px;padding-left:14px;border-left:2px solid var(--mark);
+  font-size:15px;color:var(--ink)}
+.goal b{display:block;font-family:var(--mono);font-size:12px;color:var(--muted);
+  font-weight:400;letter-spacing:.04em;margin-bottom:5px}
+.foot{margin-top:40px;padding-top:22px;border-top:1px solid var(--line);
+  display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:11px 20px;
+  background:var(--ink);color:var(--paper);font-size:14px;font-weight:500;border:1px solid var(--ink)}
+.btn:hover{background:var(--mark);border-color:var(--mark);color:#fff}
+.btn small{font-weight:400;opacity:.72;font-size:12.5px}
+.btn.ghost{background:none;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{background:none;border-color:var(--mark);color:var(--mark)}
+.btn[disabled]{opacity:.35;pointer-events:none}
+
+/* ── 首页 ───────────────────────────────────────── */
+.home{min-height:calc(100vh - 56px);display:flex;flex-direction:column;justify-content:center}
+.home h1{font-size:38px;max-width:20em}
+.home p.sub{margin-top:16px;font-size:16px;color:var(--muted);max-width:34em}
+.roadmap{margin-top:24px;font-family:var(--mono);font-size:12.5px;color:var(--muted);
+  display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+.roadmap b{color:var(--ink);font-weight:500;margin-right:4px}
+.roadmap i{font-style:normal;opacity:.45}
+.pick{margin-top:38px;display:flex;gap:0;max-width:620px;border:1px solid var(--ink);background:var(--surface)}
+.pick input{flex:1;min-width:0;border:0;background:none;font:500 17px var(--sans);color:var(--ink);
+  padding:14px 18px;outline:none}
+.pick input::placeholder{color:var(--muted);font-weight:400}
+.pick button{padding:0 26px;background:var(--ink);color:var(--paper);font-weight:500;font-size:15px}
+.pick button:hover{background:var(--mark)}
+.hintline{margin-top:14px;font-size:13px;color:var(--muted)}
+.hintline b{font-weight:500;color:var(--ink)}
+.note{margin-top:12px;font-size:13.5px;color:var(--mark);min-height:1.2em}
+.strata{margin-top:52px;display:flex;flex-direction:column;gap:2px}
+.strata span{display:block;width:100%;height:7px}
+.strata span:nth-child(1){background:var(--d5)}
+.strata span:nth-child(2){background:var(--d4)}
+.strata span:nth-child(3){background:var(--d3)}
+.strata span:nth-child(4){background:var(--d2)}
+.strata span:nth-child(5){background:var(--d1)}
+
+/* ── 底子 ───────────────────────────────────────── */
+.probe{display:grid;grid-template-columns:1fr auto;gap:0;
+  border-top:1px solid var(--line)}
+.probe:last-of-type{border-bottom:1px solid var(--line)}
+.probe .nm{padding:15px 0;display:flex;align-items:baseline;gap:12px;min-width:0}
+.probe .nm b{font-size:16.5px;font-weight:500}
+.probe .nm em{font-style:normal;font-size:12.5px;color:var(--muted);font-family:var(--mono)}
+.probe .nm .ly{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}
+.seg{display:flex;align-items:stretch;gap:0;border:1px solid var(--line)}
+.seg label{position:relative;cursor:pointer;border-left:1px solid var(--line)}
+.seg label:first-child{border-left:0}
+.seg label span{display:block;padding:8px 16px;font-size:13.5px;color:var(--muted)}
+.seg label:hover span{color:var(--ink);background:var(--surface)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg input:checked+span{color:var(--mark);font-weight:500;background:var(--surface);
+  box-shadow:inset 0 -2px 0 var(--mark)}
+.verdict{margin-top:26px;padding:16px 18px;background:var(--surface);border-left:2px solid var(--mark);
+  font-size:15px}
+
+/* ── 剖面图 ─────────────────────────────────────── */
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:38px;align-items:start}
+.stratafig{border:1px solid var(--ink);background:var(--d1)}
+.stratafig .cap{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11.5px;
+  color:var(--muted);padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--ink)}
+.band{width:100%;text-align:left;display:block;padding:15px 16px 15px 18px;
+  border-bottom:1px solid rgba(255,255,255,.16);color:#EAF0EE;position:relative}
+.band:last-child{border-bottom:0}
+.band::before{content:"";position:absolute;left:0;top:0;bottom:0;width:0;background:var(--mark)}
+.band.on::before{width:4px}
+.band.on{background-image:linear-gradient(90deg,rgba(255,255,255,.10),transparent 55%)}
+.band .row1{display:flex;align-items:baseline;gap:10px}
+.band .row1 b{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.02em}
+.band .row1 em{font-style:normal;font-size:12px;opacity:.7}
+.band p{font-size:13.5px;opacity:.86;margin-top:4px;line-height:1.6}
+.band .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.band .chips span{font-size:11.5px;padding:2px 7px;border:1px solid rgba(255,255,255,.3);opacity:.85}
+.band.skipped{opacity:.45}
+#l1{background:var(--d1)}#l2{background:var(--d2)}#l3{background:var(--d3)}
+#l4{background:var(--d4)}#l5{background:var(--d5)}
+.band .tag{font-family:var(--mono);font-size:10.5px;opacity:.6;margin-left:auto}
+
+.layerhead{padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.layerhead .k{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.layerhead h2{margin:4px 0 8px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:18px 0 24px}
+.three div{padding-top:10px;border-top:1px solid var(--line)}
+.three dt{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-bottom:5px}
+.three dd{font-size:14px;line-height:1.65}
+.node{padding:14px 0;border-top:1px solid var(--hair)}
+.node:first-of-type{border-top:1px solid var(--line)}
+.node b{display:block;font-weight:500;font-size:15px;margin-bottom:4px}
+.node p{font-size:14px;color:#2C3133;line-height:1.7}
+.srcline{margin-top:7px;font-size:12px;color:var(--muted);line-height:1.55}
+
+/* ── 关键词 ─────────────────────────────────────── */
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+  padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:6px}
+.levels{display:flex;border:1px solid var(--ink)}
+.levels button{padding:7px 15px;font-size:13px;color:var(--muted);border-right:1px solid var(--hair)}
+.levels button:last-child{border-right:0}
+.levels button.on{background:var(--ink);color:var(--paper);font-weight:500}
+.levels button:not(.on):hover{color:var(--ink)}
+.search{flex:1;min-width:150px;padding:7px 12px;border:1px solid var(--line);background:var(--surface);
+  font:14px var(--sans);color:var(--ink);outline:none}
+.search:focus{border-color:var(--ink)}
+.chipsrow{display:flex;gap:6px;flex-wrap:wrap}
+.chipsrow button{font-size:12.5px;padding:4px 10px;border:1px solid var(--line);color:var(--muted)}
+.chipsrow button.on{border-color:var(--ink);color:var(--ink);background:var(--surface)}
+.chipsrow button:hover{color:var(--ink)}
+.tierhead{display:flex;align-items:baseline;gap:12px;margin:26px 0 2px;padding-bottom:8px;
+  border-bottom:1px solid var(--ink)}
+.tierhead b{font-family:var(--serif);font-weight:700;font-size:16px}
+.tierhead span{font-size:12.5px;color:var(--muted)}
+.tierhead .skip{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.term{border-bottom:1px solid var(--hair)}
+.term .hd{width:100%;display:flex;align-items:baseline;gap:12px;padding:13px 0;text-align:left}
+.term .hd b{font-size:16px;font-weight:500;flex:none;min-width:8.5em}
+.term .hd em{font-style:normal;font-family:var(--mono);font-size:11px;color:var(--muted);
+  flex:none;width:18em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.term .hd .one{flex:1;font-size:14.5px;color:#2C3133;line-height:1.6}
+.term .hd .lytag{font-size:11.5px;color:var(--muted);font-family:var(--mono);white-space:nowrap}
+.term .hd .car{font-family:var(--mono);font-size:12px;color:var(--muted);width:14px;text-align:right}
+.term.open .hd .car{color:var(--mark)}
+.term .bd{display:none;padding:0 0 16px;max-width:56em}
+.term.open .bd{display:block}
+.term .bd .lv{display:grid;grid-template-columns:5.2em 1fr;gap:14px;padding:9px 0;border-top:1px solid var(--hair)}
+.term .bd .lv:first-child{border-top:0;padding-top:0}
+.term .bd .lv dt{font-family:var(--mono);font-size:11.5px;color:var(--muted);padding-top:2px}
+.term .bd .lv dd{font-size:14.5px;line-height:1.72}
+.term.flat .hd{cursor:default}
+.term.flat .hd .car{display:none}
+.skiprow{display:flex;flex-wrap:wrap;gap:6px;padding:13px 0 4px}
+.skiprow span{font-size:13px;padding:3px 9px;border:1px solid var(--line);color:var(--muted)}
+.tierhead .skip button{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.tierhead .skip button:hover{color:var(--mark)}
+.empty{padding:40px 0;color:var(--muted);font-size:14px}
+
+/* ── 动态 ───────────────────────────────────────── */
+.tl{position:relative;padding-left:30px;margin-top:8px}
+.tl::before{content:"";position:absolute;left:5px;top:8px;bottom:8px;width:1px;background:var(--line)}
+.ev{position:relative;padding:0 0 30px}
+.ev::before{content:"";position:absolute;left:-29px;top:9px;width:9px;height:9px;
+  background:var(--paper);border:1.5px solid var(--ink);border-radius:50%}
+.ev.new::before{background:var(--mark);border-color:var(--mark)}
+.ev .dt{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.ev .tag{position:absolute;right:0;top:2px;font-family:var(--mono);font-size:11px;
+  color:var(--muted);border:1px solid var(--line);padding:2px 9px;background:var(--surface)}
+.ev h3{font-family:var(--serif);font-weight:700;font-size:17px;margin:3px 0 7px;line-height:1.45}
+.ev p{font-size:14.5px;line-height:1.75;color:#2C3133;max-width:52em}
+.ev .why{margin-top:10px;padding:9px 13px;background:var(--surface);border-left:2px solid var(--mark);
+  font-size:13.5px;line-height:1.65;max-width:52em}
+.ev .why b{font-weight:500;color:var(--mark);margin-right:6px}
+
+/* ── 自检 ───────────────────────────────────────── */
+.q{padding:22px 0;border-top:1px solid var(--line)}
+.q:last-of-type{border-bottom:1px solid var(--line)}
+.q .qn{font-family:var(--mono);font-size:12px;color:var(--muted);margin-bottom:6px}
+.q .qt{font-size:16px;line-height:1.7;margin-bottom:14px;max-width:46em}
+.opts{display:grid;gap:8px;max-width:46em}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:11px 14px;border:1px solid var(--line);
+  background:var(--surface);text-align:left;font-size:14.5px;line-height:1.6;width:100%}
+.opt:hover{border-color:var(--ink)}
+.opt i{font-style:normal;font-family:var(--mono);font-size:12.5px;color:var(--muted);
+  padding-top:2px;flex:none}
+.opt.sel{border-color:var(--ink);background:#fff}
+.opt.right{border-color:var(--mark);background:#fff;box-shadow:inset 3px 0 0 var(--mark)}
+.opt.right i{color:var(--mark)}
+.opt.wrong{border-color:#9A9FA1;color:var(--muted);background:var(--paper);
+  box-shadow:inset 3px 0 0 #9A9FA1}
+.opt.wrong i{color:#9A9FA1}
+.expl{display:none;margin-top:12px;padding:12px 14px;background:var(--surface);
+  border-left:2px solid var(--mark);font-size:14px;line-height:1.7;max-width:46em}
+.expl.on{display:block}
+.expl b{font-weight:500;color:var(--mark)}
+.score{font-family:var(--serif);font-weight:700;font-size:44px;line-height:1}
+.score small{font-size:17px;color:var(--muted);font-weight:400;font-family:var(--sans)}
+
+/* ── 页脚 ───────────────────────────────────────── */
+.cal{margin-top:70px;padding-top:22px;border-top:1px solid var(--ink)}
+.cal h4{font-family:var(--mono);font-size:12px;color:var(--muted);font-weight:400;letter-spacing:.04em}
+.cal ul{margin-top:10px;list-style:none;display:grid;gap:7px;max-width:56em}
+.cal li{font-size:13px;color:var(--muted);line-height:1.7;padding-left:16px;position:relative}
+.cal li::before{content:"";position:absolute;left:0;top:.72em;width:7px;height:1px;background:var(--line)}
+
+@media (min-width:901px){
+  .mapgrid>div:first-child{position:sticky;top:76px}
+}
+@media (max-width:900px){
+  .mapgrid{grid-template-columns:1fr;gap:26px}
+  .three{grid-template-columns:1fr;gap:12px}
+  .home h1{font-size:30px}
+  h1{font-size:25px}
+  .term .hd{flex-wrap:wrap;gap:6px 12px}
+  .term .hd em{width:auto;flex:1 1 0;min-width:0}
+  .term .hd .one{flex-basis:100%;order:3}
+  .probe{grid-template-columns:1fr}
+  .seg label{flex:1}
+  .seg label span{text-align:center;padding:11px 8px}
+  .steps{width:100%;margin-left:0;order:3;border-top:1px solid var(--hair);padding-top:4px}
+  .step{padding:6px 6px;font-size:12px;gap:5px}
+  .step:not(:last-child)::after{width:5px;margin-left:1px}
+  .top .wrap{height:auto;padding-top:10px;padding-bottom:6px}
+  .stage{padding:30px 0 70px}
+}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <span class="brand"><b>/</b> 陌生行业速学</span>
+  <span class="meta" id="meta"></span>
+  <nav class="steps" id="steps"></nav>
+</div></header>
+
+<main class="stage"><div class="wrap" id="stage"></div></main>
+
+<script src="data.js"></script>
+<script>
+(function(){
+"use strict";
+var D = window.INDUSTRIES || [];
+var S = { ind:null, view:"home", probes:{}, startTier:0, level:0, layer:null,
+          tLayer:"all", tQuery:"", open:{}, qz:{}, qzDone:false };
+
+var STEPS = [
+  { k:"map",   n:"行业地图", goal:"能画出这个行业的分层，说清每层卖什么、谁在买、钱怎么收。" },
+  { k:"terms", n:"关键词",   goal:"能见到高频词就用大白话讲清楚，不被术语卡住。" },
+  { k:"news",  n:"半年动态", goal:"能说出这半年格局怎么变、谁在抢哪块、明星产品是哪几个。" },
+  { k:"quiz",  n:"自检",     goal:"能确认前面三步真的记住了。" }
+];
+
+var $  = function(s,r){ return (r||document).querySelector(s); };
+var esc = function(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); };
+
+function srcHtml(src){
+  if(!src) return "";
+  return String(src).split(/[；;]/).map(function(p){ return p.trim(); }).filter(Boolean)
+    .map(function(p){
+      return esc(p).replace(/https?:\/\/[^\s、,，）)]+/g, function(u){
+        var m = u.replace(/^https?:\/\//,"").replace(/\/$/,"");
+        var short = m.length>44 ? m.slice(0,42)+"…" : m;
+        return '<a href="'+u+'" target="_blank" rel="noopener">'+short+'</a>';
+      });
+    }).join("；");
+}
+function layerOf(id){ for(var i=0;i<S.ind.layers.length;i++) if(S.ind.layers[i].id===id) return S.ind.layers[i]; return null; }
+function termOf(id){ for(var i=0;i<S.ind.terms.length;i++) if(S.ind.terms[i].id===id) return S.ind.terms[i]; return null; }
+
+/* ── 顶栏 ─────────────────────────────────────── */
+function renderChrome(){
+  var m = $("#meta"), n = $("#steps");
+  if(!S.ind){ m.textContent=""; n.innerHTML=""; return; }
+  m.textContent = S.ind.meta.name + " · 数据截至 " + S.ind.meta.snapshot + " · " + S.ind.meta.version;
+  var idx = S.view==="probe" ? -1 : STEPS.findIndex(function(s){ return s.k===S.view; });
+  n.innerHTML = STEPS.map(function(s,i){
+    var cls = "step" + (i===idx?" on":(idx>i?" done":""));
+    return '<button class="'+cls+'" data-go="'+s.k+'"><i>'+(i+1)+'</i>'+s.n+'</button>';
+  }).join("");
+  n.querySelectorAll("button").forEach(function(b){
+    b.onclick = function(){ if(S.view==="probe" && !S.started) return; go(b.dataset.go); };
+  });
+}
+
+/* ── 路由 ─────────────────────────────────────── */
+function go(v){ S.view=v; window.scrollTo(0,0); render(); }
+function render(){
+  renderChrome();
+  var st = $("#stage");
+  st.innerHTML = "";
+  if(!S.ind) return renderHome(st);
+  if(S.view==="probe") return renderProbe(st);
+  if(S.view==="map")   return renderMap(st);
+  if(S.view==="terms") return renderTerms(st);
+  if(S.view==="news")  return renderNews(st);
+  if(S.view==="quiz")  return renderQuiz(st);
+}
+function head(st, k, extra){
+  var i = STEPS.findIndex(function(s){ return s.k===k; });
+  var s = STEPS[i];
+  st.insertAdjacentHTML("beforeend",
+    '<div class="lede">第 '+(i+1)+' 步 / 共 4 步 · '+s.n+'</div>'+
+    '<h1>'+s.n+'</h1>'+
+    '<div class="goal"><b>做完这一步，你应该</b>'+esc(s.goal)+'</div>'+(extra||""));
+}
+function nextBtn(st, k, label, note){
+  st.insertAdjacentHTML("beforeend",
+    '<div class="foot"><button class="btn" data-go="'+k+'">'+esc(label)+
+    ' <small>'+esc(note)+'</small></button>'+
+    '<button class="btn ghost" data-go="back">上一步</button></div>');
+  st.querySelectorAll("[data-go]").forEach(function(b){
+    b.onclick = function(){
+      var g=b.dataset.go;
+      if(g==="back"){ go(S.view==="map"?"probe":STEPS[STEPS.findIndex(function(x){return x.k===S.view;})-1].k); }
+      else go(g);
+    };
+  });
+}
+
+/* ── 首页 ─────────────────────────────────────── */
+function renderHome(st){
+  var names = D.map(function(d){ return d.meta.name; });
+  st.innerHTML =
+    '<div class="home">'+
+      '<h1>几小时摸清一个陌生行业</h1>'+
+      '<p class="sub">从行业地图、高频关键词，到这半年的格局和明星产品。四步走完，你能把它讲给别人听。</p>'+
+      '<div class="pick"><input id="q" list="dl" placeholder="你要学哪个行业" autocomplete="off">'+
+      '<button id="go">开始</button></div>'+
+      '<datalist id="dl">'+names.map(function(n){return '<option value="'+esc(n)+'">';}).join("")+'</datalist>'+
+      '<div class="note" id="note"></div>'+
+      '<div class="roadmap"><b>四步</b>'+STEPS.map(function(s,i){
+        return (i?'<i>→</i>':'')+'<span>'+(i+1)+' '+esc(s.n)+'</span>';
+      }).join("")+'</div>'+
+      '<div class="hintline">'+(names.length===1
+        ? '内置行业：<b>'+esc(names[0])+'</b>'
+        : '内置 '+names.length+' 个行业：'+names.map(esc).join('、'))+
+        '。想换成你自己的行业，改 <b>data.js</b> 就行，格式见 README。</div>'+
+      '<div class="strata" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>'+
+    '</div>';
+  var q=$("#q"), note=$("#note");
+  if(names.length===1) q.value = names[0];
+  function start(){
+    var v = q.value.trim();
+    var hit = D.filter(function(d){ return d.meta.name===v; })[0];
+    if(!hit){
+      note.textContent = "这个仓库还没内置「"+(v||"这个")+"」。照 README 的数据格式往 data.js 里加一个行业即可。";
+      return;
+    }
+    note.textContent="";
+    S.ind = hit; S.probes={}; S.qz={}; S.qzDone=false; S.started=false;
+    S.layer = hit.layers[0].id;
+    go("probe");
+  }
+  $("#go").onclick = start;
+  q.onkeydown = function(e){ if(e.key==="Enter") start(); };
+}
+
+/* ── 底子 ─────────────────────────────────────── */
+function renderProbe(st){
+  var ind=S.ind, probes = ind.probes.map(termOf).filter(Boolean);
+  st.insertAdjacentHTML("beforeend",
+    '<div class="lede">开始之前 · 约 30 秒</div>'+
+    '<h1>先摸个底</h1>'+
+    '<div class="goal"><b>为什么问这个</b>决定从哪里开始。会的词我不重复讲，'+
+      '没见过的词我先补基础，免得你一上来就卡在术语上。</div>'+
+    '<div class="lede">这 '+probes.length+' 个词，你现在的实际水平是？看到哪个选哪个，不用打字。</div>');
+
+  var box = document.createElement("div");
+  box.innerHTML = probes.map(function(t){
+    var ly = layerOf(t.layer);
+    return '<div class="probe"><div class="nm"><b>'+esc(t.name)+'</b><em>'+esc(t.en||"")+
+      '</em><span class="ly">'+(ly?esc(ly.name):"")+'</span></div>'+
+      '<div class="seg">'+["熟","听过","没见过"].map(function(lab,i){
+        return '<label><input type="radio" name="p_'+t.id+'" value="'+i+'"><span>'+lab+'</span></label>';
+      }).join("")+'</div></div>';
+  }).join("");
+  st.appendChild(box);
+  box.querySelectorAll("input").forEach(function(r){
+    r.onchange = function(){ S.probes[r.name.slice(2)] = +r.value; };
+  });
+
+  var v = document.createElement("div"); v.id="verdict"; st.appendChild(v);
+  st.insertAdjacentHTML("beforeend",
+    '<div class="foot"><button class="btn" id="ok" disabled>定下起点 <small>先勾完上面的词</small></button>'+
+    '<button class="btn ghost" id="back">换个行业</button></div>');
+  $("#back").onclick = function(){ S.ind=null; go("home"); };
+  $("#ok").onclick = function(){ S.started=true; S.startTier=calcTier(); go("map"); };
+}
+function calcTier(){
+  var probes = S.ind.probes.map(termOf).filter(Boolean), t0=0,t1=0;
+  probes.forEach(function(t){
+    var a=S.probes[t.id]; if(a==null) return;
+    if(t.tier===0 && a>0) t0++;
+    if(t.tier===1 && a>0) t1++;
+  });
+  return t0>0 ? 0 : (t1>0 ? 1 : 2);
+}
+var TIER = ["基础层","进阶层","深水层"];
+var TIERNOTE = [
+  "基础层的词我会从头讲起，先把地基打平。",
+  "基础那批你已经熟了，我直接跳过，从进阶开始。",
+  "基础和进阶都熟，我直接讲深水：边界、数字和出处。"
+];
+
+/* ── 第 1 步：地图 ────────────────────────────── */
+function renderMap(st){
+  head(st,"map");
+  var ind=S.ind;
+  if(!S.layer) S.layer = ind.layers[0].id;
+  var cur = layerOf(S.layer);
+
+  var fig = ind.layers.map(function(L,i){
+    var inLayer = ind.terms.filter(function(t){ return t.layer===L.id; });
+    var terms = inLayer.slice(0,7);
+    var fresh = inLayer.filter(function(t){ return t.tier>=S.startTier; }).length;
+    var skipped = fresh===0;
+    return '<button class="band'+(L.id===S.layer?" on":"")+(skipped?" skipped":"")+'" id="l'+(i+1)+
+      '" data-layer="'+L.id+'"><div class="row1"><b>'+esc(L.name)+'</b><em>'+esc(L.full)+
+      '</em><span class="tag">'+(skipped?"已熟":(fresh+" 词待学"))+'</span></div>'+
+      '<p>'+esc(L.oneLine)+'</p><div class="chips">'+
+      terms.map(function(t){ return '<span>'+esc(t.name)+'</span>'; }).join("")+
+      '</div></button>';
+  }).reverse().join("");
+
+  st.insertAdjacentHTML("beforeend",
+    '<div class="mapgrid"><div>'+
+      '<div class="stratafig"><div class="cap"><span>行业剖面 · 自下而上</span>'+
+      '<span>起点：'+TIER[S.startTier]+'</span></div>'+fig+'</div>'+
+      '<p class="srcline" style="margin-top:10px">点左边任意一层，右边展开这一层的货、买家和收钱方式。'+
+      '右上角标的是这一层你还没学的词数，标「已熟」的层可以先跳过。</p>'+
+    '</div><div id="detail"></div></div>');
+
+  $("#detail").innerHTML =
+    '<div class="layerhead"><div class="k">'+esc(cur.full)+'</div><h2>'+esc(cur.name)+'</h2>'+
+    '<p class="muted" style="font-size:14.5px">'+esc(cur.oneLine)+'</p></div>'+
+    '<dl class="three">'+
+      '<div><dt>卖什么</dt><dd>'+esc(cur.sells)+'</dd></div>'+
+      '<div><dt>谁在买</dt><dd>'+esc(cur.buyers)+'</dd></div>'+
+      '<div><dt>钱怎么收</dt><dd>'+esc(cur.money)+'</dd></div>'+
+    '</dl>'+
+    '<div class="lede">这一层要记住的几件事</div>'+
+    cur.nodes.map(function(n){
+      return '<div class="node"><b>'+esc(n.t)+'</b><p>'+esc(n.d)+'</p>'+
+        (n.src?'<div class="srcline">出处：'+srcHtml(n.src)+'</div>':'')+'</div>';
+    }).join("");
+
+  st.querySelectorAll("[data-layer]").forEach(function(b){
+    b.onclick = function(){ S.layer=b.dataset.layer; render(); };
+  });
+  nextBtn(st,"terms","下一步：关键词","把刚才那几层挂着的词一个个讲清楚");
+}
+
+/* ── 第 2 步：关键词 ──────────────────────────── */
+function renderTerms(st){
+  head(st,"terms");
+  var ind=S.ind, lv=S.level;
+
+  var all = ind.terms.filter(function(t){
+    if(S.tLayer!=="all" && t.layer!==S.tLayer) return false;
+    if(S.tQuery){
+      var q=S.tQuery.toLowerCase();
+      var hay=(t.name+" "+(t.en||"")+" "+t.l1+" "+(t.l2||"")+" "+(t.l3||"")).toLowerCase();
+      if(hay.indexOf(q)<0) return false;
+    }
+    return true;
+  });
+  var groups=[0,1,2].map(function(k){ return all.filter(function(t){ return t.tier===k; }); });
+
+  st.insertAdjacentHTML("beforeend",
+    '<div class="tools">'+
+      '<div class="levels">'+["入行","1 年","3 年"].map(function(n,i){
+        return '<button data-lv="'+i+'" class="'+(i===lv?"on":"")+'">'+n+'</button>';
+      }).join("")+'</div>'+
+      '<input class="search" id="sq" placeholder="搜关键词" value="'+esc(S.tQuery)+'">'+
+      '<div class="chipsrow"><button data-ly="all" class="'+(S.tLayer==="all"?"on":"")+'">全部</button>'+
+      ind.layers.map(function(L){
+        return '<button data-ly="'+L.id+'" class="'+(S.tLayer===L.id?"on":"")+'">'+esc(L.name)+'</button>';
+      }).join("")+'</div>'+
+    '</div>'+
+    '<p class="srcline" style="margin:10px 0 0">档位只改详略，不改内容：入行只给一句话；'+
+      '1 年加生活案例和容易混的词；3 年再加边界、数字和出处。</p>');
+
+  var html="";
+  groups.forEach(function(g,k){
+    if(!g.length) return;
+    var below = k < S.startTier, folded = below && !S.showSkipped;
+    html += '<div class="tierhead"><b>'+TIER[k]+'</b><span>'+g.length+' 个</span>'+
+      (below?'<span class="skip">你已熟 · <button data-fold="1">'+(folded?"展开详情":"收起")+'</button></span>':'')+
+      '</div>';
+    if(folded){
+      html += '<div class="skiprow">'+g.map(function(t){ return '<span>'+esc(t.name)+'</span>'; }).join("")+'</div>';
+      return;
+    }
+    html += g.map(function(t){
+      var ly=layerOf(t.layer), open=S.open[t.id];
+      var deep = (t.l2?1:0)+(t.l3?1:0);
+      return '<div class="term'+(open?" open":"")+(deep?"":" flat")+'" data-t="'+t.id+'">'+
+        '<button class="hd"><b>'+esc(t.name)+'</b><em>'+esc(t.en||"")+'</em>'+
+        '<span class="one">'+esc(t.l1)+'</span>'+
+        '<span class="lytag">'+(ly?esc(ly.name):"")+'</span><span class="car">'+(open?"−":"+")+'</span></button>'+
+        '<div class="bd">'+
+          (lv>=1&&t.l2?'<dl class="lv"><dt>生活案例</dt><dd>'+esc(t.l2)+'</dd></dl>':'')+
+          (lv>=2&&t.l3?'<dl class="lv"><dt>边界与数字</dt><dd>'+esc(t.l3)+'</dd></dl>':'')+
+          (lv<1?'<p class="srcline">切到「1 年」档位看生活案例和易混淆。</p>':
+                (lv<2?'<p class="srcline">切到「3 年」档位看边界、数字和出处。</p>':''))+
+          (t.src?'<div class="srcline">出处：'+srcHtml(t.src)+'</div>':'')+
+        '</div></div>';
+    }).join("");
+  });
+  st.insertAdjacentHTML("beforeend", html || '<div class="empty">没有匹配的词，换个筛选条件。</div>');
+
+  st.querySelectorAll("[data-lv]").forEach(function(b){ b.onclick=function(){ S.level=+b.dataset.lv; render(); }; });
+  st.querySelectorAll("[data-ly]").forEach(function(b){ b.onclick=function(){ S.tLayer=b.dataset.ly; render(); }; });
+  st.querySelectorAll("[data-fold]").forEach(function(b){ b.onclick=function(){ S.showSkipped=!S.showSkipped; render(); }; });
+  var sq=$("#sq");
+  sq.oninput=function(){ S.tQuery=sq.value; var p=sq.selectionStart; render(); var n=$("#sq"); n.focus(); n.setSelectionRange(p,p); };
+  st.querySelectorAll(".term .hd").forEach(function(b){
+    b.onclick=function(){
+      var id=b.parentNode.dataset.t, t=termOf(id);
+      if(!t.l2 && !t.l3) return;
+      S.open[id]=!S.open[id]; render();
+    };
+  });
+  nextBtn(st,"news","下一步：半年动态","看这半年谁在抢哪块、明星产品是哪几个");
+}
+
+/* ── 第 3 步：动态 ────────────────────────────── */
+function renderNews(st){
+  head(st,"news");
+  var ev = S.ind.news.slice().sort(function(a,b){ return a.date<b.date?1:-1; });
+  st.insertAdjacentHTML("beforeend",
+    '<p class="srcline" style="margin:0 0 22px">按时间倒序。红点是最近 90 天内的，'+
+    '右上角的标签是这条主要动的是剖面哪一层。每条都写了「为什么重要」——只记事实会忘，记住它改变了什么才用得上。</p>'+
+    '<div class="tl">'+ev.map(function(e){
+      var d=new Date(e.date), now=new Date(S.ind.meta.snapshot);
+      var fresh = (now-d)/864e5 <= 90;
+      var ly = layerOf(e.layer);
+      return '<div class="ev'+(fresh?" new":"")+'"><div class="dt">'+esc(e.date)+'</div>'+
+        (ly?'<span class="tag">'+esc(ly.name)+' 层</span>':'')+
+        '<h3>'+esc(e.title)+'</h3><p>'+esc(e.body)+'</p>'+
+        (e.why?'<div class="why"><b>为什么重要</b>'+esc(e.why)+'</div>':'')+
+        (e.src?'<div class="srcline">出处：'+srcHtml(e.src)+'</div>':'')+'</div>';
+    }).join("")+'</div>');
+  nextBtn(st,"quiz","下一步：自检","用几道题确认前三步真的记住了");
+}
+
+/* ── 第 4 步：自检 ────────────────────────────── */
+function renderQuiz(st){
+  var ind=S.ind, qs=ind.quiz, done=S.qzDone;
+  if(done){
+    var right=0; qs.forEach(function(q,i){ if(S.qz[i]===q.answer) right++; });
+    st.insertAdjacentHTML("beforeend",
+      '<div class="lede">自检结果</div>'+
+      '<div class="score">'+right+'<small> / '+qs.length+' 对</small></div>'+
+      '<div class="goal" style="margin-top:20px"><b>怎么读这个分</b>'+
+        (right===qs.length?'全对。这个行业你已经能讲给别人听了。':
+         right>=qs.length*0.75?'基本过关。错的题多半是口径或数字细节，回对应那一步再看一眼。':
+         right>=qs.length*0.5?'有了框架，但数字和边界还虚。建议回第 1 步和第 3 步再走一遍。':
+         '别急着往下走。回第 1 步把分层搞清楚，再回来做一遍。')+'</div>');
+  } else {
+    head(st,"quiz");
+    st.insertAdjacentHTML("beforeend",
+      '<p class="srcline" style="margin:0 0 6px">'+qs.length+' 道四选一，全部单选。'+
+      '题目故意出得刁钻——考的是边界和口径，不是定义。</p>');
+  }
+
+  st.insertAdjacentHTML("beforeend", qs.map(function(q,i){
+    var pick=S.qz[i];
+    var opts=q.options.map(function(o,j){
+      var c="opt";
+      if(done){ if(j===q.answer) c+=" right"; else if(j===pick) c+=" wrong"; }
+      else if(j===pick) c+=" sel";
+      return '<button class="'+c+'" data-q="'+i+'" data-o="'+j+'"'+(done?" disabled":"")+'>'+
+        '<i>'+"ABCD"[j]+'</i><span>'+esc(o)+'</span></button>';
+    }).join("");
+    return '<div class="q"><div class="qn">第 '+(i+1)+' 题'+
+      (done?(pick===q.answer?' · 答对':' · 答错'):'')+'</div>'+
+      '<div class="qt">'+esc(q.q)+'</div><div class="opts">'+opts+'</div>'+
+      '<div class="expl'+(done?" on":"")+'"><b>为什么选 '+"ABCD"[q.answer]+'：</b>'+esc(q.why)+
+      (q.src?'<div class="srcline">出处：'+srcHtml(q.src)+'</div>':'')+'</div></div>';
+  }).join(""));
+
+  if(!done){
+    var n=Object.keys(S.qz).length;
+    st.insertAdjacentHTML("beforeend",
+      '<div class="foot"><button class="btn" id="submit"'+(n<qs.length?" disabled":"")+'>交卷'+
+      '<small>已答 '+n+' / '+qs.length+'</small></button>'+
+      '<button class="btn ghost" data-go="news">上一步</button></div>');
+    st.querySelectorAll("[data-q]").forEach(function(b){
+      b.onclick=function(){ S.qz[+b.dataset.q]=+b.dataset.o; render(); };
+    });
+    $("#submit").onclick=function(){ S.qzDone=true; window.scrollTo(0,0); render(); };
+    st.querySelectorAll('[data-go="news"]').forEach(function(b){ b.onclick=function(){ go("news"); }; });
+  } else {
+    st.insertAdjacentHTML("beforeend",
+      '<div class="foot"><button class="btn" id="again">重做一遍 <small>换换脑子</small></button>'+
+      '<button class="btn ghost" id="restart">换个行业</button></div>');
+    $("#again").onclick=function(){ S.qz={}; S.qzDone=false; go("quiz"); };
+    $("#restart").onclick=function(){ S.ind=null; go("home"); };
+  }
+}
+
+/* ── 页脚口径 ─────────────────────────────────── */
+function renderCal(){
+  if(!S.ind) return "";
+  return '<div class="cal"><h4>口径与数据来源</h4><ul>'+
+    '<li>数据快照 '+esc(S.ind.meta.snapshot)+'，内容版本 '+esc(S.ind.meta.version)+'。'+
+    '这是静态快照，不会自动更新；新事实按 README 的格式往 data.js 里加。</li>'+
+    '<li>每条事实后面标了出处：官方公告、财报、官网链接可直接点开；视频来源标到标题和分钟秒。</li>'+
+    '<li>核不到第一手来源的内容标〔待核〕，只当线索别当定论。</li>'+
+    '<li>份额、营收、调用量是三套不同口径，互不能替换。看到「第一」先问比的是什么。</li>'+
+    '<li>'+esc(S.ind.meta.about)+'</li></ul></div>';
+}
+
+var _render = render;
+render = function(){
+  var st=$("#stage");
+  _render();
+  st.insertAdjacentHTML("beforeend", renderCal());
+};
+render();
+
+/* 深链：#/probe /#/map /#/terms /#/news /#/quiz 直接进某一步；#/terms/<词id> 直接摊开某个词的 3 年档，方便分享和出预览图 */
+var hash = (location.hash||"").replace(/^#\/?/,"");
+var hStep = hash.split("/")[0], hArg = hash.split("/")[1];
+if(D.length && (hStep==="probe" || STEPS.some(function(s){ return s.k===hStep; }))){
+  S.ind = D[0]; S.layer = S.ind.layers[0].id;
+  if(hStep!=="probe"){ S.started = true; S.startTier = 0; }
+  if(hStep==="quiz"){ for(var i=0;i<S.ind.quiz.length;i++) S.qz[i]=S.ind.quiz[i].answer; S.qzDone=true; }
+  if(hStep==="terms" && hArg){ S.level = 2; S.open[hArg] = true; }
+  go(hStep);
+}
+})();
+</script>
+</body>
+</html>

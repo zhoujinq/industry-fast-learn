@@ -5,6 +5,8 @@
 双击 `index.html` 就能用，不需要装任何东西、不需要联网、不需要 API 密钥。
 仓库内置一个行业：**云与 MaaS**。想换成你自己的行业，改 `data.js` 就行。
 
+在线版：<https://zhoujinq.github.io/industry-fast-learn/>
+
 ![预览](preview.png)
 
 ## 四步

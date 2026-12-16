@@ -100,6 +100,8 @@ h2{font-family:var(--serif);font-weight:700;font-size:21px;line-height:1.4}
   box-shadow:inset 0 -2px 0 var(--mark)}
 .verdict{margin-top:26px;padding:16px 18px;background:var(--surface);border-left:2px solid var(--mark);
   font-size:15px}
+.verdict b{display:block;font-family:var(--mono);font-size:12px;color:var(--muted);
+  font-weight:400;letter-spacing:.04em;margin-bottom:5px}
 
 /* ── 剖面图 ─────────────────────────────────────── */
 .mapgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:38px;align-items:start}
@@ -394,20 +396,38 @@ function renderProbe(st){
     return '<div class="probe"><div class="nm"><b>'+esc(t.name)+'</b><em>'+esc(t.en||"")+
       '</em><span class="ly">'+(ly?esc(ly.name):"")+'</span></div>'+
       '<div class="seg">'+["熟","听过","没见过"].map(function(lab,i){
-        return '<label><input type="radio" name="p_'+t.id+'" value="'+i+'"><span>'+lab+'</span></label>';
+        return '<label><input type="radio" name="p_'+t.id+'" value="'+i+'"'+
+          (S.probes[t.id]===i?' checked':'')+'><span>'+lab+'</span></label>';
       }).join("")+'</div></div>';
   }).join("");
   st.appendChild(box);
-  box.querySelectorAll("input").forEach(function(r){
-    r.onchange = function(){ S.probes[r.name.slice(2)] = +r.value; };
-  });
 
   var v = document.createElement("div"); v.id="verdict"; st.appendChild(v);
   st.insertAdjacentHTML("beforeend",
-    '<div class="foot"><button class="btn" id="ok" disabled>定下起点 <small>先勾完上面的词</small></button>'+
+    '<div class="foot"><button class="btn" id="ok" disabled>定下起点 <small></small></button>'+
     '<button class="btn ghost" id="back">换个行业</button></div>');
   $("#back").onclick = function(){ S.ind=null; go("home"); };
   $("#ok").onclick = function(){ S.started=true; S.startTier=calcTier(); go("map"); };
+
+  /* 每勾一个词重算一次：勾完才放开按钮，并把算出来的起点直接写在按钮上方 */
+  function sync(){
+    var done = probes.filter(function(t){ return S.probes[t.id]!=null; }).length;
+    var btn = $("#ok"), tip = btn.querySelector("small");
+    if(done < probes.length){
+      btn.disabled = true;
+      tip.textContent = "还差 "+(probes.length-done)+" 个";
+      v.innerHTML = "";
+      return;
+    }
+    var tier = calcTier();
+    btn.disabled = false;
+    tip.textContent = "已勾完 "+done+" / "+probes.length;
+    v.innerHTML = '<div class="verdict"><b>你的起点：'+TIER[tier]+'</b>'+TIERNOTE[tier]+'</div>';
+  }
+  box.querySelectorAll("input").forEach(function(r){
+    r.onchange = function(){ S.probes[r.name.slice(2)] = +r.value; sync(); };
+  });
+  sync();
 }
 function calcTier(){
   var probes = S.ind.probes.map(termOf).filter(Boolean), t0=0,t1=0;

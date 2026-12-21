@@ -27,6 +27,7 @@
 ```
 index.html   界面和全部逻辑，不含任何行业内容
 data.js      行业内容，换行业就是换这个文件
+tests/       data.js 结构校验（node --test tests/*.test.mjs，零依赖）
 preview.png  预览图
 ```
 
@@ -141,6 +142,7 @@ src: "《什么是云计算？一次讲清三层和边界》01:27 https://www.bi
 1. 按格式往 `news` 里加一条，`date` 填事实发生的日期（不是你看到它的日期）
 2. 改 `meta.snapshot` 为新的截至日期
 3. 改 `meta.version`
+4. 跑一遍 `node --test tests/*.test.mjs`，确认引用、答案下标和日期都没写错
 
 ## 预览图
 

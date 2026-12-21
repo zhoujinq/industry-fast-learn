@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>陌生行业速学</title>
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://miaoda.feishu.cn">
 <link href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -373,6 +374,8 @@ function renderHome(st){
     }
     note.textContent="";
     S.ind = hit; S.probes={}; S.qz={}; S.qzDone=false; S.started=false;
+    /* 换行业时把关键词页的筛选、搜索、展开状态和档位一起清掉，免得上一个行业的搜索词带到下一个行业 */
+    S.tLayer="all"; S.tQuery=""; S.open={}; S.showSkipped=false; S.level=0;
     S.layer = hit.layers[0].id;
     go("probe");
   }

@@ -27,7 +27,7 @@
 ```
 index.html   界面和全部逻辑，不含任何行业内容
 data.js      行业内容，换行业就是换这个文件
-tests/       data.js 结构校验（node --test tests/*.test.mjs，零依赖）
+tests/       data.js 结构校验 + 无头 Chrome 端到端测试（node --test tests/*.test.mjs，零依赖）
 preview.png  预览图
 ```
 
@@ -143,6 +143,21 @@ src: "《什么是云计算？一次讲清三层和边界》01:27 https://www.bi
 2. 改 `meta.snapshot` 为新的截至日期
 3. 改 `meta.version`
 4. 跑一遍 `node --test tests/*.test.mjs`，确认引用、答案下标和日期都没写错
+
+## 测试
+
+```bash
+node --test tests/*.test.mjs   # 数据校验 + 端到端，一次跑完
+node tests/e2e.test.mjs        # 只跑端到端
+```
+
+- `tests/data.test.mjs`：检查 `data.js` 的引用、答案下标和日期。
+- `tests/e2e.test.mjs`：起一个本地静态服务，用无头 Chrome（通过 CDP 控制）真实打开页面，
+  从首页一路点到自检：选行业、摸底定起点、切换地图分层、按层筛选和搜索关键词、展开术语详情、
+  切换入行 / 1 年 / 3 年档位、查看半年动态、做题交卷看判分、重做、换行业、深链。
+  期望值从 `data.js` 现算，换行业后不用改测试。最后检查全程 0 个 console error、0 个页面异常、0 个 404。
+  需要 Node 22+ 和 Chrome / Edge；找不到浏览器时用 `CHROME_PATH` 指定路径。
+  只用 Node 自带模块，不用 `npm install`。
 
 ## 预览图
 

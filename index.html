@@ -232,6 +232,13 @@ h2{font-family:var(--serif);font-weight:700;font-size:21px;line-height:1.4}
 @media (min-width:901px){
   .mapgrid>div:first-child{position:sticky;top:76px}
 }
+mark{background:#F3D2C4;color:inherit;padding:0 .05em}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+.pick input:focus-visible,.search:focus-visible{outline:2px solid var(--mark);outline-offset:-2px}
+.seg input:focus-visible+span{outline:2px solid var(--mark);outline-offset:2px}
+.step:disabled{cursor:default}
+
 @media (max-width:900px){
   .mapgrid{grid-template-columns:1fr;gap:26px}
   .three{grid-template-columns:1fr;gap:12px}
@@ -265,7 +272,64 @@ h2{font-family:var(--serif);font-weight:700;font-size:21px;line-height:1.4}
 <script>
 (function(){
 "use strict";
-var D = window.INDUSTRIES || [];
+function asList(v){ return Array.isArray(v) ? v : []; }
+function asText(v){ return v == null ? "" : String(v); }
+function normalizeIndustry(d){
+  if(!d || typeof d !== "object") return null;
+  var meta = d.meta && typeof d.meta === "object" ? d.meta : {};
+  var name = asText(meta.name).trim();
+  if(!name) return null;
+  var layers = asList(d.layers).filter(function(L){ return L && typeof L === "object"; }).map(function(L, i){
+    var id = asText(L.id).trim() || ("layer-" + (i + 1));
+    return {
+      id: id,
+      name: asText(L.name) || id,
+      full: asText(L.full),
+      oneLine: asText(L.oneLine),
+      sells: asText(L.sells),
+      buyers: asText(L.buyers),
+      money: asText(L.money),
+      nodes: asList(L.nodes).filter(function(n){ return n && typeof n === "object"; }).map(function(n){
+        return { t: asText(n.t), d: asText(n.d), src: asText(n.src) };
+      })
+    };
+  });
+  var terms = asList(d.terms).filter(function(t){ return t && typeof t === "object"; }).map(function(t, i){
+    var tier = Number(t.tier);
+    return {
+      id: asText(t.id).trim() || ("term-" + (i + 1)),
+      name: asText(t.name) || asText(t.id) || ("词 " + (i + 1)),
+      en: asText(t.en),
+      layer: asText(t.layer),
+      tier: tier === 1 || tier === 2 ? tier : 0,
+      l1: asText(t.l1),
+      l2: asText(t.l2),
+      l3: asText(t.l3),
+      src: asText(t.src)
+    };
+  });
+  var news = asList(d.news).filter(function(n){ return n && typeof n === "object"; }).map(function(n){
+    return { date: asText(n.date), layer: asText(n.layer), title: asText(n.title), body: asText(n.body), why: asText(n.why), src: asText(n.src) };
+  });
+  var quiz = asList(d.quiz).filter(function(q){ return q && typeof q === "object"; }).map(function(q){
+    var options = asList(q.options).map(asText);
+    var answer = Number(q.answer);
+    if(!Number.isInteger(answer) || answer < 0 || answer >= options.length) answer = -1;
+    return { q: asText(q.q), options: options, answer: answer, why: asText(q.why), src: asText(q.src) };
+  });
+  return {
+    meta: { name: name, snapshot: asText(meta.snapshot), version: asText(meta.version), about: asText(meta.about) },
+    layers: layers,
+    terms: terms,
+    probes: asList(d.probes).map(asText),
+    news: news,
+    quiz: quiz
+  };
+}
+function normalizeIndustries(raw){
+  return asList(raw).map(normalizeIndustry).filter(Boolean);
+}
+var D = normalizeIndustries(window.INDUSTRIES);
 var S = { ind:null, view:"home", probes:{}, startTier:0, level:0, layer:null,
           tLayer:"all", tQuery:"", open:{}, qz:{}, qzDone:false };
 
@@ -277,8 +341,21 @@ var STEPS = [
 ];
 
 var $  = function(s,r){ return (r||document).querySelector(s); };
-var esc = function(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){
-  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); };
+var esc = function(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
+function highlight(s){
+  var text = String(s == null ? "" : s);
+  var q = S.tQuery;
+  if(!q) return esc(text);
+  var lower = text.toLowerCase(), ql = q.toLowerCase(), out = "", i = 0;
+  while(i < text.length){
+    var j = lower.indexOf(ql, i);
+    if(j < 0){ out += esc(text.slice(i)); break; }
+    out += esc(text.slice(i, j)) + "<mark>" + esc(text.slice(j, j + q.length)) + "</mark>";
+    i = j + q.length;
+  }
+  return out;
+}
 
 function srcHtml(src){
   if(!src) return "";
@@ -302,7 +379,8 @@ function renderChrome(){
   var idx = S.view==="probe" ? -1 : STEPS.findIndex(function(s){ return s.k===S.view; });
   n.innerHTML = STEPS.map(function(s,i){
     var cls = "step" + (i===idx?" on":(idx>i?" done":""));
-    return '<button class="'+cls+'" data-go="'+s.k+'"><i>'+(i+1)+'</i>'+s.n+'</button>';
+    var locked = S.view==="probe" && !S.started;
+    return '<button class="'+cls+'" data-go="'+s.k+'"'+(locked?' disabled aria-disabled="true"':'')+'><i>'+(i+1)+'</i>'+s.n+'</button>';
   }).join("");
   n.querySelectorAll("button").forEach(function(b){
     b.onclick = function(){ if(S.view==="probe" && !S.started) return; go(b.dataset.go); };
@@ -358,10 +436,12 @@ function renderHome(st){
       '<div class="roadmap"><b>四步</b>'+STEPS.map(function(s,i){
         return (i?'<i>→</i>':'')+'<span>'+(i+1)+' '+esc(s.n)+'</span>';
       }).join("")+'</div>'+
-      '<div class="hintline">'+(names.length===1
-        ? '内置行业：<b>'+esc(names[0])+'</b>'
-        : '内置 '+names.length+' 个行业：'+names.map(esc).join('、'))+
-        '。想换成你自己的行业，改 <b>data.js</b> 就行，格式见 README。</div>'+
+      '<div class="hintline">'+(names.length===0
+        ? '这个仓库还没有内置行业。照 README 的数据格式往 <b>data.js</b> 里加一个行业。'
+        : (names.length===1
+          ? '内置行业：<b>'+esc(names[0])+'</b>'
+          : '内置 '+names.length+' 个行业：'+names.map(esc).join('、'))+
+          '。想换成你自己的行业，改 <b>data.js</b> 就行，格式见 README。')+'</div>'+
     '</div>';
   var q=$("#q"), note=$("#note");
   if(names.length===1) q.value = names[0];
@@ -376,7 +456,7 @@ function renderHome(st){
     S.ind = hit; S.probes={}; S.qz={}; S.qzDone=false; S.started=false;
     /* 换行业时把关键词页的筛选、搜索、展开状态和档位一起清掉，免得上一个行业的搜索词带到下一个行业 */
     S.tLayer="all"; S.tQuery=""; S.open={}; S.showSkipped=false; S.level=0;
-    S.layer = hit.layers[0].id;
+    S.layer = hit.layers[0] ? hit.layers[0].id : null;
     go("probe");
   }
   $("#go").onclick = start;
@@ -399,7 +479,7 @@ function renderProbe(st){
     return '<div class="probe"><div class="nm"><b>'+esc(t.name)+'</b><em>'+esc(t.en||"")+
       '</em><span class="ly">'+(ly?esc(ly.name):"")+'</span></div>'+
       '<div class="seg">'+["熟","听过","没见过"].map(function(lab,i){
-        return '<label><input type="radio" name="p_'+t.id+'" value="'+i+'"'+
+        return '<label><input type="radio" name="p_'+esc(t.id)+'" value="'+i+'"'+
           (S.probes[t.id]===i?' checked':'')+'><span>'+lab+'</span></label>';
       }).join("")+'</div></div>';
   }).join("");
@@ -452,7 +532,12 @@ var TIERNOTE = [
 function renderMap(st){
   head(st,"map");
   var ind=S.ind;
-  if(!S.layer) S.layer = ind.layers[0].id;
+  if(!ind.layers.length){
+    st.insertAdjacentHTML("beforeend", '<div class="empty">这个行业还没有分层。照 README 的数据格式在 data.js 里补上 layers。</div>');
+    nextBtn(st,"terms","下一步：关键词","把刚才那几层挂着的词一个个讲清楚");
+    return;
+  }
+  if(!S.layer || !layerOf(S.layer)) S.layer = ind.layers[0].id;
   var cur = layerOf(S.layer);
 
   var fig = ind.layers.map(function(L,i){
@@ -461,7 +546,7 @@ function renderMap(st){
     var fresh = inLayer.filter(function(t){ return t.tier>=S.startTier; }).length;
     var skipped = fresh===0;
     return '<button class="band'+(L.id===S.layer?" on":"")+(skipped?" skipped":"")+'" id="l'+(i+1)+
-      '" data-layer="'+L.id+'"><div class="row1"><b>'+esc(L.name)+'</b><em>'+esc(L.full)+
+      '" data-layer="'+esc(L.id)+'"><div class="row1"><b>'+esc(L.name)+'</b><em>'+esc(L.full)+
       '</em><span class="tag">'+(skipped?"已熟":(fresh+" 词待学"))+'</span></div>'+
       '<p>'+esc(L.oneLine)+'</p><div class="chips">'+
       terms.map(function(t){ return '<span>'+esc(t.name)+'</span>'; }).join("")+
@@ -520,7 +605,7 @@ function renderTerms(st){
       '<input class="search" id="sq" placeholder="搜关键词" value="'+esc(S.tQuery)+'">'+
       '<div class="chipsrow"><button data-ly="all" class="'+(S.tLayer==="all"?"on":"")+'">全部</button>'+
       ind.layers.map(function(L){
-        return '<button data-ly="'+L.id+'" class="'+(S.tLayer===L.id?"on":"")+'">'+esc(L.name)+'</button>';
+        return '<button data-ly="'+esc(L.id)+'" class="'+(S.tLayer===L.id?"on":"")+'">'+esc(L.name)+'</button>';
       }).join("")+'</div>'+
     '</div>'+
     '<p class="srcline" style="margin:10px 0 0">档位只改详略，不改内容：入行只给一句话；'+
@@ -540,9 +625,9 @@ function renderTerms(st){
     html += g.map(function(t){
       var ly=layerOf(t.layer), open=S.open[t.id];
       var deep = (t.l2?1:0)+(t.l3?1:0);
-      return '<div class="term'+(open?" open":"")+(deep?"":" flat")+'" data-t="'+t.id+'">'+
-        '<button class="hd"><b>'+esc(t.name)+'</b><em>'+esc(t.en||"")+'</em>'+
-        '<span class="one">'+esc(t.l1)+'</span>'+
+      return '<div class="term'+(open?" open":"")+(deep?"":" flat")+'" data-t="'+esc(t.id)+'">'+
+        '<button class="hd"><b>'+highlight(t.name)+'</b><em>'+highlight(t.en||"")+'</em>'+
+        '<span class="one">'+highlight(t.l1)+'</span>'+
         '<span class="lytag">'+(ly?esc(ly.name):"")+'</span><span class="car">'+(open?"−":"+")+'</span></button>'+
         '<div class="bd">'+
           (lv>=1&&t.l2?'<dl class="lv"><dt>生活案例</dt><dd>'+esc(t.l2)+'</dd></dl>':'')+
@@ -574,6 +659,11 @@ function renderTerms(st){
 function renderNews(st){
   head(st,"news");
   var ev = S.ind.news.slice().sort(function(a,b){ return a.date<b.date?1:-1; });
+  if(!ev.length){
+    st.insertAdjacentHTML("beforeend", '<div class="empty">这个行业还没有半年动态。</div>');
+    nextBtn(st,"quiz","下一步：自检","用几道题确认前三步真的记住了");
+    return;
+  }
   st.insertAdjacentHTML("beforeend",
     '<p class="srcline" style="margin:0 0 22px">按时间倒序。红点是最近 90 天内的，'+
     '右上角的标签是这条主要动的是剖面哪一层。每条都写了「为什么重要」——只记事实会忘，记住它改变了什么才用得上。</p>'+
@@ -593,6 +683,13 @@ function renderNews(st){
 /* ── 第 4 步：自检 ────────────────────────────── */
 function renderQuiz(st){
   var ind=S.ind, qs=ind.quiz, done=S.qzDone;
+  if(!qs.length){
+    head(st,"quiz");
+    st.insertAdjacentHTML("beforeend", '<div class="empty">这个行业还没有自检题。</div>'+
+      '<div class="foot"><button class="btn ghost" data-go="news">上一步</button></div>');
+    st.querySelectorAll('[data-go="news"]').forEach(function(b){ b.onclick=function(){ go("news"); }; });
+    return;
+  }
   if(done){
     var right=0; qs.forEach(function(q,i){ if(S.qz[i]===q.answer) right++; });
     st.insertAdjacentHTML("beforeend",
@@ -670,7 +767,7 @@ render();
 var hash = (location.hash||"").replace(/^#\/?/,"");
 var hStep = hash.split("/")[0], hArg = hash.split("/")[1];
 if(D.length && (hStep==="probe" || STEPS.some(function(s){ return s.k===hStep; }))){
-  S.ind = D[0]; S.layer = S.ind.layers[0].id;
+  S.ind = D[0]; S.layer = S.ind.layers[0] ? S.ind.layers[0].id : null;
   if(hStep!=="probe"){ S.started = true; S.startTier = 0; }
   if(hStep==="quiz"){ for(var i=0;i<S.ind.quiz.length;i++) S.qz[i]=S.ind.quiz[i].answer; S.qzDone=true; }
   if(hStep==="terms" && hArg){ S.level = 2; S.open[hArg] = true; }

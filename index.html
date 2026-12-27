@@ -238,6 +238,12 @@ mark{background:#F3D2C4;color:inherit;padding:0 .05em}
 .pick input:focus-visible,.search:focus-visible{outline:2px solid var(--mark);outline-offset:-2px}
 .seg input:focus-visible+span{outline:2px solid var(--mark);outline-offset:2px}
 .step:disabled{cursor:default}
+/* 自定义内容里的超长连续字符串（长链接、长英文词）允许在任意位置断开，窄屏不横向溢出 */
+#stage,.top .wrap{overflow-wrap:anywhere}
+.term .hd b,.term .hd em,.probe .nm b,.probe .nm em{min-width:0;flex-shrink:1}
+.probe .nm,.band .row1{flex-wrap:wrap}
+.chipsrow button,.band .chips span,.skiprow span{max-width:100%}
+.probe .nm .ly,.term .hd .lytag{white-space:normal;min-width:0;max-width:100%}
 
 @media (max-width:900px){
   .mapgrid{grid-template-columns:1fr;gap:26px}
@@ -330,8 +336,10 @@ function normalizeIndustries(raw){
   return asList(raw).map(normalizeIndustry).filter(Boolean);
 }
 var D = normalizeIndustries(window.INDUSTRIES);
-var S = { ind:null, view:"home", probes:{}, startTier:0, level:0, layer:null,
-          tLayer:"all", tQuery:"", open:{}, qz:{}, qzDone:false };
+/* 以词 id 为键的状态用不带原型的对象，免得 id 叫 constructor、toString 时读到继承来的属性 */
+function idMap(){ return Object.create(null); }
+var S = { ind:null, view:"home", probes:idMap(), startTier:0, level:0, layer:null,
+          tLayer:null, tQuery:"", open:idMap(), qz:idMap(), qzDone:false };
 
 var STEPS = [
   { k:"map",   n:"行业地图", goal:"能画出这个行业的分层，说清每层卖什么、谁在买、钱怎么收。" },
@@ -347,14 +355,28 @@ function highlight(s){
   var text = String(s == null ? "" : s);
   var q = S.tQuery;
   if(!q) return esc(text);
-  var lower = text.toLowerCase(), ql = q.toLowerCase(), out = "", i = 0;
-  while(i < text.length){
-    var j = lower.indexOf(ql, i);
-    if(j < 0){ out += esc(text.slice(i)); break; }
-    out += esc(text.slice(i, j)) + "<mark>" + esc(text.slice(j, j + q.length)) + "</mark>";
-    i = j + q.length;
+  var ql = q.toLowerCase();
+  /* lower 是逐字符小写拼成的串，back[k] 记录 lower 第 k 个字符来自原文第几个字符 */
+  var lower = "", back = [], chars = Array.from(text), pos = 0;
+  for(var c=0;c<chars.length;c++){
+    var lc = chars[c].toLowerCase();
+    for(var k=0;k<lc.length;k++) back.push(pos);
+    lower += lc;
+    pos += chars[c].length;
   }
-  return out;
+  back.push(text.length);
+  var out = "", i = 0, from = 0;
+  while(i < lower.length){
+    var j = lower.indexOf(ql, i);
+    if(j < 0) break;
+    var end = j + ql.length;
+    /* 命中若落在同一个原文小写展开的中间，就跳过，不把一个字符切开 */
+    if(back[j] < from || (j > 0 && back[j-1] === back[j]) || (end < lower.length && back[end-1] === back[end])){ i = j + 1; continue; }
+    out += esc(text.slice(from, back[j])) + "<mark>" + esc(text.slice(back[j], back[end])) + "</mark>";
+    from = back[end];
+    i = end;
+  }
+  return out + esc(text.slice(from));
 }
 
 function srcHtml(src){
@@ -453,9 +475,9 @@ function renderHome(st){
       return;
     }
     note.textContent="";
-    S.ind = hit; S.probes={}; S.qz={}; S.qzDone=false; S.started=false;
+    S.ind = hit; S.probes=idMap(); S.qz=idMap(); S.qzDone=false; S.started=false;
     /* 换行业时把关键词页的筛选、搜索、展开状态和档位一起清掉，免得上一个行业的搜索词带到下一个行业 */
-    S.tLayer="all"; S.tQuery=""; S.open={}; S.showSkipped=false; S.level=0;
+    S.tLayer=null; S.tQuery=""; S.open=idMap(); S.showSkipped=false; S.level=0;
     S.layer = hit.layers[0] ? hit.layers[0].id : null;
     go("probe");
   }
@@ -587,7 +609,7 @@ function renderTerms(st){
   var ind=S.ind, lv=S.level;
 
   var all = ind.terms.filter(function(t){
-    if(S.tLayer!=="all" && t.layer!==S.tLayer) return false;
+    if(S.tLayer!=null && t.layer!==S.tLayer) return false;
     if(S.tQuery){
       var q=S.tQuery.toLowerCase();
       var hay=(t.name+" "+(t.en||"")+" "+t.l1+" "+(t.l2||"")+" "+(t.l3||"")).toLowerCase();
@@ -603,7 +625,7 @@ function renderTerms(st){
         return '<button data-lv="'+i+'" class="'+(i===lv?"on":"")+'">'+n+'</button>';
       }).join("")+'</div>'+
       '<input class="search" id="sq" placeholder="搜关键词" value="'+esc(S.tQuery)+'">'+
-      '<div class="chipsrow"><button data-ly="all" class="'+(S.tLayer==="all"?"on":"")+'">全部</button>'+
+      '<div class="chipsrow"><button data-ly="all" data-all="1" class="'+(S.tLayer==null?"on":"")+'">全部</button>'+
       ind.layers.map(function(L){
         return '<button data-ly="'+esc(L.id)+'" class="'+(S.tLayer===L.id?"on":"")+'">'+esc(L.name)+'</button>';
       }).join("")+'</div>'+
@@ -641,7 +663,7 @@ function renderTerms(st){
   st.insertAdjacentHTML("beforeend", html || '<div class="empty">没有匹配的词，换个筛选条件。</div>');
 
   st.querySelectorAll("[data-lv]").forEach(function(b){ b.onclick=function(){ S.level=+b.dataset.lv; render(); }; });
-  st.querySelectorAll("[data-ly]").forEach(function(b){ b.onclick=function(){ S.tLayer=b.dataset.ly; render(); }; });
+  st.querySelectorAll("[data-ly]").forEach(function(b){ b.onclick=function(){ S.tLayer=b.dataset.all?null:b.dataset.ly; render(); }; });
   st.querySelectorAll("[data-fold]").forEach(function(b){ b.onclick=function(){ S.showSkipped=!S.showSkipped; render(); }; });
   var sq=$("#sq");
   sq.oninput=function(){ S.tQuery=sq.value; var p=sq.selectionStart; render(); var n=$("#sq"); n.focus(); n.setSelectionRange(p,p); };
@@ -691,7 +713,7 @@ function renderQuiz(st){
     return;
   }
   if(done){
-    var right=0; qs.forEach(function(q,i){ if(S.qz[i]===q.answer) right++; });
+    var right=0; qs.forEach(function(q,i){ if(q.answer>=0 && S.qz[i]===q.answer) right++; });
     st.insertAdjacentHTML("beforeend",
       '<div class="lede">自检结果</div>'+
       '<div class="score">'+right+'<small> / '+qs.length+' 对</small></div>'+
@@ -717,9 +739,9 @@ function renderQuiz(st){
         '<i>'+"ABCD"[j]+'</i><span>'+esc(o)+'</span></button>';
     }).join("");
     return '<div class="q"><div class="qn">第 '+(i+1)+' 题'+
-      (done?(pick===q.answer?' · 答对':' · 答错'):'')+'</div>'+
+      (done?(q.answer>=0 && pick===q.answer?' · 答对':' · 答错'):'')+'</div>'+
       '<div class="qt">'+esc(q.q)+'</div><div class="opts">'+opts+'</div>'+
-      '<div class="expl'+(done?" on":"")+'"><b>为什么选 '+"ABCD"[q.answer]+'：</b>'+esc(q.why)+
+      '<div class="expl'+(done?" on":"")+'">'+(q.answer>=0?'<b>为什么选 '+"ABCD"[q.answer]+'：</b>':'')+esc(q.why)+
       (q.src?'<div class="srcline">出处：'+srcHtml(q.src)+'</div>':'')+'</div></div>';
   }).join(""));
 
@@ -738,7 +760,7 @@ function renderQuiz(st){
     st.insertAdjacentHTML("beforeend",
       '<div class="foot"><button class="btn" id="again">重做一遍 <small>换换脑子</small></button>'+
       '<button class="btn ghost" id="restart">换个行业</button></div>');
-    $("#again").onclick=function(){ S.qz={}; S.qzDone=false; go("quiz"); };
+    $("#again").onclick=function(){ S.qz=idMap(); S.qzDone=false; go("quiz"); };
     $("#restart").onclick=function(){ S.ind=null; go("home"); };
   }
 }
@@ -764,8 +786,10 @@ render = function(){
 render();
 
 /* 深链：#/probe /#/map /#/terms /#/news /#/quiz 直接进某一步；#/terms/<词id> 直接摊开某个词的 3 年档，方便分享和出预览图 */
+/* 地址栏里的中文、空格等会被百分号编码，先按段解码再和词 id 比对；坏的百分号序列原样保留 */
+function hashPart(s){ if(s==null) return s; try { return decodeURIComponent(s); } catch(e) { return s; } }
 var hash = (location.hash||"").replace(/^#\/?/,"");
-var hStep = hash.split("/")[0], hArg = hash.split("/")[1];
+var hStep = hashPart(hash.split("/")[0]), hArg = hashPart(hash.split("/")[1]);
 if(D.length && (hStep==="probe" || STEPS.some(function(s){ return s.k===hStep; }))){
   S.ind = D[0]; S.layer = S.ind.layers[0] ? S.ind.layers[0].id : null;
   if(hStep!=="probe"){ S.started = true; S.startTier = 0; }

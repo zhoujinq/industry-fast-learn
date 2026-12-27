@@ -777,11 +777,80 @@ function renderCal(){
     '<li>'+esc(S.ind.meta.about)+'</li></ul></div>';
 }
 
+/* 重绘会把当前聚焦的控件一起换掉，键盘焦点随之掉回页面顶部。
+   重绘前记下焦点所在控件，重绘后找回同一个控件；控件已消失时（如交卷）落到接替它的控件上。 */
+function focusMark(el){
+  if(!el || el===document.body || el===document.documentElement || !el.getAttribute) return null;
+  var nth=function(sel){ return Array.prototype.indexOf.call(document.querySelectorAll(sel), el); };
+  if(el.id) return {k:"id", v:el.id};
+  if(el.closest("#steps") && el.hasAttribute("data-go")) return {k:"step", v:el.getAttribute("data-go")};
+  if(el.hasAttribute("data-layer")) return {k:"layer", v:el.getAttribute("data-layer")};
+  if(el.hasAttribute("data-lv")) return {k:"lv", v:el.getAttribute("data-lv")};
+  if(el.hasAttribute("data-ly")) return {k:"ly", v:el.getAttribute("data-ly"), all:el.hasAttribute("data-all")};
+  if(el.hasAttribute("data-fold")) return {k:"fold", v:nth("[data-fold]")};
+  if(el.hasAttribute("data-q")) return {k:"q", q:el.getAttribute("data-q"), o:el.getAttribute("data-o")};
+  if(el.classList.contains("hd") && el.parentNode && el.parentNode.hasAttribute("data-t")) return {k:"term", v:el.parentNode.getAttribute("data-t")};
+  if(el.hasAttribute("data-go")) return {k:"go", v:el.getAttribute("data-go")};
+  return null;
+}
+function focusFind(m){
+  var list, i, el;
+  if(m.k==="id") return document.getElementById(m.v);
+  if(m.k==="step"){ list=document.querySelectorAll("#steps [data-go]"); }
+  else if(m.k==="layer"){ list=document.querySelectorAll("[data-layer]"); }
+  else if(m.k==="lv"){ list=document.querySelectorAll("[data-lv]"); }
+  else if(m.k==="ly"){
+    list=document.querySelectorAll("[data-ly]");
+    for(i=0;i<list.length;i++) if(list[i].getAttribute("data-ly")===m.v && list[i].hasAttribute("data-all")===m.all) return list[i];
+    return null;
+  }
+  else if(m.k==="fold"){ return document.querySelectorAll("[data-fold]")[m.v] || null; }
+  else if(m.k==="q"){
+    list=document.querySelectorAll("[data-q]");
+    for(i=0;i<list.length;i++) if(list[i].getAttribute("data-q")===m.q && list[i].getAttribute("data-o")===m.o) return list[i];
+    return null;
+  }
+  else if(m.k==="term"){
+    list=document.querySelectorAll(".term");
+    for(i=0;i<list.length;i++) if(list[i].getAttribute("data-t")===m.v) return list[i].querySelector(".hd");
+    return null;
+  }
+  else if(m.k==="go"){
+    list=document.querySelectorAll("#stage [data-go]");
+    for(i=0;i<list.length;i++) if(list[i].getAttribute("data-go")===m.v) return list[i];
+    return null;
+  }
+  else return null;
+  for(i=0;i<list.length;i++){
+    el=list[i];
+    if((m.k==="step" ? el.getAttribute("data-go") : el.getAttribute(m.k==="layer"?"data-layer":"data-lv"))===m.v) return el;
+  }
+  return null;
+}
+function focusAfter(m){
+  var el = focusFind(m);
+  if(el && !el.disabled) return el;
+  /* 原控件没了：交卷后落到「重做一遍」，回到首页落到行业输入框，换到别的步骤落到顶栏当前步骤 */
+  if(m.k==="id" && m.v==="submit" && document.getElementById("again")) return document.getElementById("again");
+  if(!S.ind) return document.getElementById("q");
+  var step=document.querySelector("#steps button.on:not([disabled])");
+  if(step) return step;
+  if(S.view==="probe") return document.querySelector("#stage input[type=radio]");
+  return null;
+}
 var _render = render;
 render = function(){
   var st=$("#stage");
+  var mark = focusMark(document.activeElement);
+  var y = window.scrollY;
   _render();
   st.insertAdjacentHTML("beforeend", renderCal());
+  if(!mark) return;
+  var next = focusAfter(mark);
+  if(next && next!==document.activeElement){
+    next.focus({preventScroll:true});
+    if(window.scrollY!==y) window.scrollTo(0, y);
+  }
 };
 render();
 

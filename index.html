@@ -232,6 +232,19 @@ h2{font-family:var(--serif);font-weight:700;font-size:21px;line-height:1.4}
 @media (min-width:901px){
   .mapgrid>div:first-child{position:sticky;top:76px}
 }
+mark{background:#F3D2C4;color:inherit;padding:0 .05em}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+.pick input:focus-visible,.search:focus-visible{outline:2px solid var(--mark);outline-offset:-2px}
+.seg input:focus-visible+span{outline:2px solid var(--mark);outline-offset:2px}
+.step:disabled{cursor:default}
+/* 自定义内容里的超长连续字符串（长链接、长英文词）允许在任意位置断开，窄屏不横向溢出 */
+#stage,.top .wrap{overflow-wrap:anywhere}
+.term .hd b,.term .hd em,.probe .nm b,.probe .nm em{min-width:0;flex-shrink:1}
+.probe .nm,.band .row1{flex-wrap:wrap}
+.chipsrow button,.band .chips span,.skiprow span{max-width:100%}
+.probe .nm .ly,.term .hd .lytag{white-space:normal;min-width:0;max-width:100%}
+
 @media (max-width:900px){
   .mapgrid{grid-template-columns:1fr;gap:26px}
   .three{grid-template-columns:1fr;gap:12px}
@@ -265,9 +278,68 @@ h2{font-family:var(--serif);font-weight:700;font-size:21px;line-height:1.4}
 <script>
 (function(){
 "use strict";
-var D = window.INDUSTRIES || [];
-var S = { ind:null, view:"home", probes:{}, startTier:0, level:0, layer:null,
-          tLayer:"all", tQuery:"", open:{}, qz:{}, qzDone:false };
+function asList(v){ return Array.isArray(v) ? v : []; }
+function asText(v){ return v == null ? "" : String(v); }
+function normalizeIndustry(d){
+  if(!d || typeof d !== "object") return null;
+  var meta = d.meta && typeof d.meta === "object" ? d.meta : {};
+  var name = asText(meta.name).trim();
+  if(!name) return null;
+  var layers = asList(d.layers).filter(function(L){ return L && typeof L === "object"; }).map(function(L, i){
+    var id = asText(L.id).trim() || ("layer-" + (i + 1));
+    return {
+      id: id,
+      name: asText(L.name) || id,
+      full: asText(L.full),
+      oneLine: asText(L.oneLine),
+      sells: asText(L.sells),
+      buyers: asText(L.buyers),
+      money: asText(L.money),
+      nodes: asList(L.nodes).filter(function(n){ return n && typeof n === "object"; }).map(function(n){
+        return { t: asText(n.t), d: asText(n.d), src: asText(n.src) };
+      })
+    };
+  });
+  var terms = asList(d.terms).filter(function(t){ return t && typeof t === "object"; }).map(function(t, i){
+    var tier = Number(t.tier);
+    return {
+      id: asText(t.id).trim() || ("term-" + (i + 1)),
+      name: asText(t.name) || asText(t.id) || ("词 " + (i + 1)),
+      en: asText(t.en),
+      layer: asText(t.layer),
+      tier: tier === 1 || tier === 2 ? tier : 0,
+      l1: asText(t.l1),
+      l2: asText(t.l2),
+      l3: asText(t.l3),
+      src: asText(t.src)
+    };
+  });
+  var news = asList(d.news).filter(function(n){ return n && typeof n === "object"; }).map(function(n){
+    return { date: asText(n.date), layer: asText(n.layer), title: asText(n.title), body: asText(n.body), why: asText(n.why), src: asText(n.src) };
+  });
+  var quiz = asList(d.quiz).filter(function(q){ return q && typeof q === "object"; }).map(function(q){
+    var options = asList(q.options).map(asText);
+    var answer = Number(q.answer);
+    if(!Number.isInteger(answer) || answer < 0 || answer >= options.length) answer = -1;
+    return { q: asText(q.q), options: options, answer: answer, why: asText(q.why), src: asText(q.src) };
+  });
+  return {
+    meta: { name: name, snapshot: asText(meta.snapshot), version: asText(meta.version), about: asText(meta.about) },
+    layers: layers,
+    terms: terms,
+    probes: asList(d.probes).map(asText),
+    news: news,
+    quiz: quiz
+  };
+}
+function normalizeIndustries(raw){
+  return asList(raw).map(normalizeIndustry).filter(Boolean);
+}
+var D = normalizeIndustries(window.INDUSTRIES);
+/* 以词 id 为键的状态用不带原型的对象，免得 id 叫 constructor、toString 时读到继承来的属性 */
+function idMap(){ return Object.create(null); }
+var S = { ind:null, view:"home", probes:idMap(), startTier:0, level:0, layer:null,
+          tLayer:null, tQuery:"", open:idMap(), qz:idMap(), qzDone:false };
 
 var STEPS = [
   { k:"map",   n:"行业地图", goal:"能画出这个行业的分层，说清每层卖什么、谁在买、钱怎么收。" },
@@ -277,8 +349,35 @@ var STEPS = [
 ];
 
 var $  = function(s,r){ return (r||document).querySelector(s); };
-var esc = function(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){
-  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); };
+var esc = function(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
+function highlight(s){
+  var text = String(s == null ? "" : s);
+  var q = S.tQuery;
+  if(!q) return esc(text);
+  var ql = q.toLowerCase();
+  /* lower 是逐字符小写拼成的串，back[k] 记录 lower 第 k 个字符来自原文第几个字符 */
+  var lower = "", back = [], chars = Array.from(text), pos = 0;
+  for(var c=0;c<chars.length;c++){
+    var lc = chars[c].toLowerCase();
+    for(var k=0;k<lc.length;k++) back.push(pos);
+    lower += lc;
+    pos += chars[c].length;
+  }
+  back.push(text.length);
+  var out = "", i = 0, from = 0;
+  while(i < lower.length){
+    var j = lower.indexOf(ql, i);
+    if(j < 0) break;
+    var end = j + ql.length;
+    /* 命中若落在同一个原文小写展开的中间，就跳过，不把一个字符切开 */
+    if(back[j] < from || (j > 0 && back[j-1] === back[j]) || (end < lower.length && back[end-1] === back[end])){ i = j + 1; continue; }
+    out += esc(text.slice(from, back[j])) + "<mark>" + esc(text.slice(back[j], back[end])) + "</mark>";
+    from = back[end];
+    i = end;
+  }
+  return out + esc(text.slice(from));
+}
 
 function srcHtml(src){
   if(!src) return "";
@@ -302,7 +401,8 @@ function renderChrome(){
   var idx = S.view==="probe" ? -1 : STEPS.findIndex(function(s){ return s.k===S.view; });
   n.innerHTML = STEPS.map(function(s,i){
     var cls = "step" + (i===idx?" on":(idx>i?" done":""));
-    return '<button class="'+cls+'" data-go="'+s.k+'"><i>'+(i+1)+'</i>'+s.n+'</button>';
+    var locked = S.view==="probe" && !S.started;
+    return '<button class="'+cls+'" data-go="'+s.k+'"'+(locked?' disabled aria-disabled="true"':'')+'><i>'+(i+1)+'</i>'+s.n+'</button>';
   }).join("");
   n.querySelectorAll("button").forEach(function(b){
     b.onclick = function(){ if(S.view==="probe" && !S.started) return; go(b.dataset.go); };
@@ -358,10 +458,12 @@ function renderHome(st){
       '<div class="roadmap"><b>四步</b>'+STEPS.map(function(s,i){
         return (i?'<i>→</i>':'')+'<span>'+(i+1)+' '+esc(s.n)+'</span>';
       }).join("")+'</div>'+
-      '<div class="hintline">'+(names.length===1
-        ? '内置行业：<b>'+esc(names[0])+'</b>'
-        : '内置 '+names.length+' 个行业：'+names.map(esc).join('、'))+
-        '。想换成你自己的行业，改 <b>data.js</b> 就行，格式见 README。</div>'+
+      '<div class="hintline">'+(names.length===0
+        ? '这个仓库还没有内置行业。照 README 的数据格式往 <b>data.js</b> 里加一个行业。'
+        : (names.length===1
+          ? '内置行业：<b>'+esc(names[0])+'</b>'
+          : '内置 '+names.length+' 个行业：'+names.map(esc).join('、'))+
+          '。想换成你自己的行业，改 <b>data.js</b> 就行，格式见 README。')+'</div>'+
     '</div>';
   var q=$("#q"), note=$("#note");
   if(names.length===1) q.value = names[0];
@@ -373,10 +475,10 @@ function renderHome(st){
       return;
     }
     note.textContent="";
-    S.ind = hit; S.probes={}; S.qz={}; S.qzDone=false; S.started=false;
+    S.ind = hit; S.probes=idMap(); S.qz=idMap(); S.qzDone=false; S.started=false;
     /* 换行业时把关键词页的筛选、搜索、展开状态和档位一起清掉，免得上一个行业的搜索词带到下一个行业 */
-    S.tLayer="all"; S.tQuery=""; S.open={}; S.showSkipped=false; S.level=0;
-    S.layer = hit.layers[0].id;
+    S.tLayer=null; S.tQuery=""; S.open=idMap(); S.showSkipped=false; S.level=0;
+    S.layer = hit.layers[0] ? hit.layers[0].id : null;
     go("probe");
   }
   $("#go").onclick = start;
@@ -399,7 +501,7 @@ function renderProbe(st){
     return '<div class="probe"><div class="nm"><b>'+esc(t.name)+'</b><em>'+esc(t.en||"")+
       '</em><span class="ly">'+(ly?esc(ly.name):"")+'</span></div>'+
       '<div class="seg">'+["熟","听过","没见过"].map(function(lab,i){
-        return '<label><input type="radio" name="p_'+t.id+'" value="'+i+'"'+
+        return '<label><input type="radio" name="p_'+esc(t.id)+'" value="'+i+'"'+
           (S.probes[t.id]===i?' checked':'')+'><span>'+lab+'</span></label>';
       }).join("")+'</div></div>';
   }).join("");
@@ -452,7 +554,12 @@ var TIERNOTE = [
 function renderMap(st){
   head(st,"map");
   var ind=S.ind;
-  if(!S.layer) S.layer = ind.layers[0].id;
+  if(!ind.layers.length){
+    st.insertAdjacentHTML("beforeend", '<div class="empty">这个行业还没有分层。照 README 的数据格式在 data.js 里补上 layers。</div>');
+    nextBtn(st,"terms","下一步：关键词","把刚才那几层挂着的词一个个讲清楚");
+    return;
+  }
+  if(!S.layer || !layerOf(S.layer)) S.layer = ind.layers[0].id;
   var cur = layerOf(S.layer);
 
   var fig = ind.layers.map(function(L,i){
@@ -461,7 +568,7 @@ function renderMap(st){
     var fresh = inLayer.filter(function(t){ return t.tier>=S.startTier; }).length;
     var skipped = fresh===0;
     return '<button class="band'+(L.id===S.layer?" on":"")+(skipped?" skipped":"")+'" id="l'+(i+1)+
-      '" data-layer="'+L.id+'"><div class="row1"><b>'+esc(L.name)+'</b><em>'+esc(L.full)+
+      '" data-layer="'+esc(L.id)+'"><div class="row1"><b>'+esc(L.name)+'</b><em>'+esc(L.full)+
       '</em><span class="tag">'+(skipped?"已熟":(fresh+" 词待学"))+'</span></div>'+
       '<p>'+esc(L.oneLine)+'</p><div class="chips">'+
       terms.map(function(t){ return '<span>'+esc(t.name)+'</span>'; }).join("")+
@@ -502,7 +609,7 @@ function renderTerms(st){
   var ind=S.ind, lv=S.level;
 
   var all = ind.terms.filter(function(t){
-    if(S.tLayer!=="all" && t.layer!==S.tLayer) return false;
+    if(S.tLayer!=null && t.layer!==S.tLayer) return false;
     if(S.tQuery){
       var q=S.tQuery.toLowerCase();
       var hay=(t.name+" "+(t.en||"")+" "+t.l1+" "+(t.l2||"")+" "+(t.l3||"")).toLowerCase();
@@ -518,9 +625,9 @@ function renderTerms(st){
         return '<button data-lv="'+i+'" class="'+(i===lv?"on":"")+'">'+n+'</button>';
       }).join("")+'</div>'+
       '<input class="search" id="sq" placeholder="搜关键词" value="'+esc(S.tQuery)+'">'+
-      '<div class="chipsrow"><button data-ly="all" class="'+(S.tLayer==="all"?"on":"")+'">全部</button>'+
+      '<div class="chipsrow"><button data-ly="all" data-all="1" class="'+(S.tLayer==null?"on":"")+'">全部</button>'+
       ind.layers.map(function(L){
-        return '<button data-ly="'+L.id+'" class="'+(S.tLayer===L.id?"on":"")+'">'+esc(L.name)+'</button>';
+        return '<button data-ly="'+esc(L.id)+'" class="'+(S.tLayer===L.id?"on":"")+'">'+esc(L.name)+'</button>';
       }).join("")+'</div>'+
     '</div>'+
     '<p class="srcline" style="margin:10px 0 0">档位只改详略，不改内容：入行只给一句话；'+
@@ -540,9 +647,9 @@ function renderTerms(st){
     html += g.map(function(t){
       var ly=layerOf(t.layer), open=S.open[t.id];
       var deep = (t.l2?1:0)+(t.l3?1:0);
-      return '<div class="term'+(open?" open":"")+(deep?"":" flat")+'" data-t="'+t.id+'">'+
-        '<button class="hd"><b>'+esc(t.name)+'</b><em>'+esc(t.en||"")+'</em>'+
-        '<span class="one">'+esc(t.l1)+'</span>'+
+      return '<div class="term'+(open?" open":"")+(deep?"":" flat")+'" data-t="'+esc(t.id)+'">'+
+        '<button class="hd"><b>'+highlight(t.name)+'</b><em>'+highlight(t.en||"")+'</em>'+
+        '<span class="one">'+highlight(t.l1)+'</span>'+
         '<span class="lytag">'+(ly?esc(ly.name):"")+'</span><span class="car">'+(open?"−":"+")+'</span></button>'+
         '<div class="bd">'+
           (lv>=1&&t.l2?'<dl class="lv"><dt>生活案例</dt><dd>'+esc(t.l2)+'</dd></dl>':'')+
@@ -556,7 +663,7 @@ function renderTerms(st){
   st.insertAdjacentHTML("beforeend", html || '<div class="empty">没有匹配的词，换个筛选条件。</div>');
 
   st.querySelectorAll("[data-lv]").forEach(function(b){ b.onclick=function(){ S.level=+b.dataset.lv; render(); }; });
-  st.querySelectorAll("[data-ly]").forEach(function(b){ b.onclick=function(){ S.tLayer=b.dataset.ly; render(); }; });
+  st.querySelectorAll("[data-ly]").forEach(function(b){ b.onclick=function(){ S.tLayer=b.dataset.all?null:b.dataset.ly; render(); }; });
   st.querySelectorAll("[data-fold]").forEach(function(b){ b.onclick=function(){ S.showSkipped=!S.showSkipped; render(); }; });
   var sq=$("#sq");
   sq.oninput=function(){ S.tQuery=sq.value; var p=sq.selectionStart; render(); var n=$("#sq"); n.focus(); n.setSelectionRange(p,p); };
@@ -574,6 +681,11 @@ function renderTerms(st){
 function renderNews(st){
   head(st,"news");
   var ev = S.ind.news.slice().sort(function(a,b){ return a.date<b.date?1:-1; });
+  if(!ev.length){
+    st.insertAdjacentHTML("beforeend", '<div class="empty">这个行业还没有半年动态。</div>');
+    nextBtn(st,"quiz","下一步：自检","用几道题确认前三步真的记住了");
+    return;
+  }
   st.insertAdjacentHTML("beforeend",
     '<p class="srcline" style="margin:0 0 22px">按时间倒序。红点是最近 90 天内的，'+
     '右上角的标签是这条主要动的是剖面哪一层。每条都写了「为什么重要」——只记事实会忘，记住它改变了什么才用得上。</p>'+
@@ -593,8 +705,15 @@ function renderNews(st){
 /* ── 第 4 步：自检 ────────────────────────────── */
 function renderQuiz(st){
   var ind=S.ind, qs=ind.quiz, done=S.qzDone;
+  if(!qs.length){
+    head(st,"quiz");
+    st.insertAdjacentHTML("beforeend", '<div class="empty">这个行业还没有自检题。</div>'+
+      '<div class="foot"><button class="btn ghost" data-go="news">上一步</button></div>');
+    st.querySelectorAll('[data-go="news"]').forEach(function(b){ b.onclick=function(){ go("news"); }; });
+    return;
+  }
   if(done){
-    var right=0; qs.forEach(function(q,i){ if(S.qz[i]===q.answer) right++; });
+    var right=0; qs.forEach(function(q,i){ if(q.answer>=0 && S.qz[i]===q.answer) right++; });
     st.insertAdjacentHTML("beforeend",
       '<div class="lede">自检结果</div>'+
       '<div class="score">'+right+'<small> / '+qs.length+' 对</small></div>'+
@@ -620,9 +739,9 @@ function renderQuiz(st){
         '<i>'+"ABCD"[j]+'</i><span>'+esc(o)+'</span></button>';
     }).join("");
     return '<div class="q"><div class="qn">第 '+(i+1)+' 题'+
-      (done?(pick===q.answer?' · 答对':' · 答错'):'')+'</div>'+
+      (done?(q.answer>=0 && pick===q.answer?' · 答对':' · 答错'):'')+'</div>'+
       '<div class="qt">'+esc(q.q)+'</div><div class="opts">'+opts+'</div>'+
-      '<div class="expl'+(done?" on":"")+'"><b>为什么选 '+"ABCD"[q.answer]+'：</b>'+esc(q.why)+
+      '<div class="expl'+(done?" on":"")+'">'+(q.answer>=0?'<b>为什么选 '+"ABCD"[q.answer]+'：</b>':'')+esc(q.why)+
       (q.src?'<div class="srcline">出处：'+srcHtml(q.src)+'</div>':'')+'</div></div>';
   }).join(""));
 
@@ -641,7 +760,7 @@ function renderQuiz(st){
     st.insertAdjacentHTML("beforeend",
       '<div class="foot"><button class="btn" id="again">重做一遍 <small>换换脑子</small></button>'+
       '<button class="btn ghost" id="restart">换个行业</button></div>');
-    $("#again").onclick=function(){ S.qz={}; S.qzDone=false; go("quiz"); };
+    $("#again").onclick=function(){ S.qz=idMap(); S.qzDone=false; go("quiz"); };
     $("#restart").onclick=function(){ S.ind=null; go("home"); };
   }
 }
@@ -658,19 +777,90 @@ function renderCal(){
     '<li>'+esc(S.ind.meta.about)+'</li></ul></div>';
 }
 
+/* 重绘会把当前聚焦的控件一起换掉，键盘焦点随之掉回页面顶部。
+   重绘前记下焦点所在控件，重绘后找回同一个控件；控件已消失时（如交卷）落到接替它的控件上。 */
+function focusMark(el){
+  if(!el || el===document.body || el===document.documentElement || !el.getAttribute) return null;
+  var nth=function(sel){ return Array.prototype.indexOf.call(document.querySelectorAll(sel), el); };
+  if(el.id) return {k:"id", v:el.id};
+  if(el.closest("#steps") && el.hasAttribute("data-go")) return {k:"step", v:el.getAttribute("data-go")};
+  if(el.hasAttribute("data-layer")) return {k:"layer", v:el.getAttribute("data-layer")};
+  if(el.hasAttribute("data-lv")) return {k:"lv", v:el.getAttribute("data-lv")};
+  if(el.hasAttribute("data-ly")) return {k:"ly", v:el.getAttribute("data-ly"), all:el.hasAttribute("data-all")};
+  if(el.hasAttribute("data-fold")) return {k:"fold", v:nth("[data-fold]")};
+  if(el.hasAttribute("data-q")) return {k:"q", q:el.getAttribute("data-q"), o:el.getAttribute("data-o")};
+  if(el.classList.contains("hd") && el.parentNode && el.parentNode.hasAttribute("data-t")) return {k:"term", v:el.parentNode.getAttribute("data-t")};
+  if(el.hasAttribute("data-go")) return {k:"go", v:el.getAttribute("data-go")};
+  return null;
+}
+function focusFind(m){
+  var list, i, el;
+  if(m.k==="id") return document.getElementById(m.v);
+  if(m.k==="step"){ list=document.querySelectorAll("#steps [data-go]"); }
+  else if(m.k==="layer"){ list=document.querySelectorAll("[data-layer]"); }
+  else if(m.k==="lv"){ list=document.querySelectorAll("[data-lv]"); }
+  else if(m.k==="ly"){
+    list=document.querySelectorAll("[data-ly]");
+    for(i=0;i<list.length;i++) if(list[i].getAttribute("data-ly")===m.v && list[i].hasAttribute("data-all")===m.all) return list[i];
+    return null;
+  }
+  else if(m.k==="fold"){ return document.querySelectorAll("[data-fold]")[m.v] || null; }
+  else if(m.k==="q"){
+    list=document.querySelectorAll("[data-q]");
+    for(i=0;i<list.length;i++) if(list[i].getAttribute("data-q")===m.q && list[i].getAttribute("data-o")===m.o) return list[i];
+    return null;
+  }
+  else if(m.k==="term"){
+    list=document.querySelectorAll(".term");
+    for(i=0;i<list.length;i++) if(list[i].getAttribute("data-t")===m.v) return list[i].querySelector(".hd");
+    return null;
+  }
+  else if(m.k==="go"){
+    list=document.querySelectorAll("#stage [data-go]");
+    for(i=0;i<list.length;i++) if(list[i].getAttribute("data-go")===m.v) return list[i];
+    return null;
+  }
+  else return null;
+  for(i=0;i<list.length;i++){
+    el=list[i];
+    if((m.k==="step" ? el.getAttribute("data-go") : el.getAttribute(m.k==="layer"?"data-layer":"data-lv"))===m.v) return el;
+  }
+  return null;
+}
+function focusAfter(m){
+  var el = focusFind(m);
+  if(el && !el.disabled) return el;
+  /* 原控件没了：交卷后落到「重做一遍」，回到首页落到行业输入框，换到别的步骤落到顶栏当前步骤 */
+  if(m.k==="id" && m.v==="submit" && document.getElementById("again")) return document.getElementById("again");
+  if(!S.ind) return document.getElementById("q");
+  var step=document.querySelector("#steps button.on:not([disabled])");
+  if(step) return step;
+  if(S.view==="probe") return document.querySelector("#stage input[type=radio]");
+  return null;
+}
 var _render = render;
 render = function(){
   var st=$("#stage");
+  var mark = focusMark(document.activeElement);
+  var y = window.scrollY;
   _render();
   st.insertAdjacentHTML("beforeend", renderCal());
+  if(!mark) return;
+  var next = focusAfter(mark);
+  if(next && next!==document.activeElement){
+    next.focus({preventScroll:true});
+    if(window.scrollY!==y) window.scrollTo(0, y);
+  }
 };
 render();
 
 /* 深链：#/probe /#/map /#/terms /#/news /#/quiz 直接进某一步；#/terms/<词id> 直接摊开某个词的 3 年档，方便分享和出预览图 */
+/* 地址栏里的中文、空格等会被百分号编码，先按段解码再和词 id 比对；坏的百分号序列原样保留 */
+function hashPart(s){ if(s==null) return s; try { return decodeURIComponent(s); } catch(e) { return s; } }
 var hash = (location.hash||"").replace(/^#\/?/,"");
-var hStep = hash.split("/")[0], hArg = hash.split("/")[1];
+var hStep = hashPart(hash.split("/")[0]), hArg = hashPart(hash.split("/")[1]);
 if(D.length && (hStep==="probe" || STEPS.some(function(s){ return s.k===hStep; }))){
-  S.ind = D[0]; S.layer = S.ind.layers[0].id;
+  S.ind = D[0]; S.layer = S.ind.layers[0] ? S.ind.layers[0].id : null;
   if(hStep!=="probe"){ S.started = true; S.startTier = 0; }
   if(hStep==="quiz"){ for(var i=0;i<S.ind.quiz.length;i++) S.qz[i]=S.ind.quiz[i].answer; S.qzDone=true; }
   if(hStep==="terms" && hArg){ S.level = 2; S.open[hArg] = true; }

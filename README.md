@@ -27,7 +27,7 @@
 ```
 index.html   界面和全部逻辑，不含任何行业内容
 data.js      行业内容，换行业就是换这个文件
-tests/       data.js 结构校验 + 无头 Chrome 端到端测试（node --test tests/*.test.mjs，零依赖）
+tests/       data.js 结构校验 + 无头 Chrome 端到端测试 + 缺字段、转义、窄屏和键盘焦点回归（node --test tests/*.test.mjs，零依赖）
 preview.png  预览图
 ```
 

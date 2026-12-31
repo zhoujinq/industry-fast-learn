@@ -166,7 +166,7 @@ test('网址内部含逗号时，句末逗号和分隔两个网址的逗号不�
     ['https://example.com/a,b,', ['https://example.com/a,b']],
     ['https://example.com/a,b,, 下文', ['https://example.com/a,b']],
     ['(https://example.com/Cloud_(a,b),)', ['https://example.com/Cloud_(a,b)']],
-    ['（见 https://zh.wikipedia.org/wiki/云（计算）,测试,）', ['https://zh.wikipedia.org/wiki/云（计算）,测试']],
+    ['（见 https://zh.wikipedia.org/wiki/云（计算）,测试/条目,）', ['https://zh.wikipedia.org/wiki/云（计算）,测试/条目']],
     ['https://example.com/a,b,https://example.com/c,d', ['https://example.com/a,b', 'https://example.com/c,d']],
     ['https://example.com/a,b,,http://example.com/c', ['https://example.com/a,b', 'http://example.com/c']],
     ['https://example.com/a,b, https://example.com/c', ['https://example.com/a,b', 'https://example.com/c']],
@@ -231,6 +231,97 @@ test('按月判断最近 90 天时正确处理闰年二月和跨年', async () =
   // 2027-03-31 往前 90 天是 2026-12-31
   await checkNews('2027-03-31', [['2026-12', true], ['2027-01', true], ['2026-11', false]]);
   await checkNews('2027-04-01', [['2026-12', false]]);
+});
+
+async function renderedSources(sources) {
+  await open('#/map', ind({ meta: { name: '出处行业' }, layers: [{ id: 'a', nodes: sources.map((src) => ({ t: '要点', d: '内容', src })) }] }));
+  return evaluate(() => [...document.querySelectorAll('.node .srcline')].map((e) => ({
+    links: [...e.querySelectorAll('a')].map((a) => a.getAttribute('href')),
+    text: e.textContent,
+  })));
+}
+
+test('出处链接保留网址路径、参数和锚点中的半角分号', async () => {
+  const urls = [
+    'https://example.com/app;jsessionid=abc/page',
+    'https://example.com/search?a=1;b=2&c=3',
+    'https://example.com/doc#part;two',
+    'https://example.com/Cloud_(a;b,c)',
+    'https://example.com/search?q=北京;上海&lang=zh',
+  ];
+  const got = await renderedSources(urls);
+  assert.deepEqual(got.map((g) => g.links), urls.map((u) => [u]));
+  got.forEach((g) => assert.equal(g.text, '出处：' + g.links[0].replace(/^https?:\/\//, '')));
+});
+
+test('保留网址内分号的同时拆开多条出处', async () => {
+  const cases = [
+    ['https://example.com/a;b; https://example.com/c;d', ['https://example.com/a;b', 'https://example.com/c;d'], '出处：example.com/a;b；example.com/c;d'],
+    ['https://example.com/a;b;https://example.com/c', ['https://example.com/a;b', 'https://example.com/c'], '出处：example.com/a;b；example.com/c'],
+    ['https://example.com/a;b；https://example.com/c', ['https://example.com/a;b', 'https://example.com/c'], '出处：example.com/a;b；example.com/c'],
+    ['来源一;https://example.com/a;b;第二份 https://example.com/c', ['https://example.com/a;b', 'https://example.com/c'], '出处：来源一；example.com/a;b；第二份 example.com/c'],
+    ['https://example.com/a;b;;', ['https://example.com/a;b'], '出处：example.com/a;b'],
+    ['(https://example.com/a;b);第三份', ['https://example.com/a;b'], '出处：(example.com/a;b)；第三份'],
+    ['(https://example.com/a;b;)', ['https://example.com/a;b'], '出处：(example.com/a;b；)'],
+  ];
+  const got = await renderedSources(cases.map((c) => c[0]));
+  assert.deepEqual(got, cases.map((c) => ({ links: c[1], text: c[2] })));
+});
+
+test('网址后的半角逗号接正文时，正文不进入链接', async () => {
+  const cases = [
+    ['https://example.com/a,正文', ['https://example.com/a'], '出处：example.com/a,正文'],
+    ['https://example.com/a,b?x=1,2,,参见下文', ['https://example.com/a,b?x=1,2'], '出处：example.com/a,b?x=1,2,,参见下文'],
+    ['https://example.com/a#b,详见 https://example.com/c', ['https://example.com/a#b', 'https://example.com/c'], '出处：example.com/a#b,详见 example.com/c'],
+    ['https://example.com/a,《报告》', ['https://example.com/a'], '出处：example.com/a,《报告》'],
+    ['https://example.com/a,続き', ['https://example.com/a'], '出处：example.com/a,続き'],
+    ['https://example.com/a,(https://example.com/b)', ['https://example.com/a', 'https://example.com/b'], '出处：example.com/a,(example.com/b)'],
+    ['https://example.com/a,www.example.org/b', ['https://example.com/a'], '出处：example.com/a,www.example.org/b'],
+  ];
+  const got = await renderedSources(cases.map((c) => c[0]));
+  assert.deepEqual(got, cases.map((c) => ({ links: c[1], text: c[2] })));
+});
+
+test('逗号分隔正文时仍保留网址内部逗号和原有分隔方式', async () => {
+  const cases = [
+    ['https://zh.wikipedia.org/wiki/北京,上海/详情', ['https://zh.wikipedia.org/wiki/北京,上海/详情']],
+    ['https://example.com/search?q=a,中文&lang=zh#b,c', ['https://example.com/search?q=a,中文&lang=zh#b,c']],
+    ['https://example.com/a,中文#section', ['https://example.com/a,中文#section']],
+    ['https://example.com/a,中文?x=1', ['https://example.com/a,中文?x=1']],
+    ['https://example.com/a,,b,,', ['https://example.com/a,,b']],
+    ['https://example.com/a,b, 正文', ['https://example.com/a,b']],
+    ['https://example.com/a,b,http://example.com/c,d', ['https://example.com/a,b', 'http://example.com/c,d']],
+  ];
+  const got = await renderedSources(cases.map((c) => c[0]));
+  assert.deepEqual(got.map((g) => g.links), cases.map((c) => c[1]));
+});
+
+test('不存在的动态日期不参与时间排序，也不标为近期', async () => {
+  const dates = ['2026-02-31', '2026-01-01', '2026-13-01', '2026-03-01', '2026-02-29', '2026-02', '2026-02-00', '2026-03'];
+  await open('#/news', ind({
+    meta: { name: '动态行业', snapshot: '2026-03-05' },
+    news: dates.map((date, i) => ({ date, title: '动态' + i, body: '内容' })),
+  }));
+  const got = await evaluate(() => [...document.querySelectorAll('.ev')].map((e) => [
+    e.querySelector('.dt').textContent, e.classList.contains('new'),
+  ]));
+  assert.deepEqual(got, [
+    ['2026-03-01', true], ['2026-03', true], ['2026-02', true], ['2026-01-01', true],
+    ['2026-02-31', false], ['2026-13-01', false], ['2026-02-29', false], ['2026-02-00', false],
+  ]);
+  await checkNews('2025-03-05', [
+    ['2025-02-29', false], ['2025-02-28', true], ['2025-02', true],
+  ]);
+  await checkNews('2024-03-05', [
+    ['2024-02-29', true], ['2024-02', true], ['2024-02-30', false],
+  ]);
+});
+
+test('不存在的快照日期不会把动态标为近期', async () => {
+  await checkNews('2026-02-31', [['2026-02-28', false], ['2026-02', false]]);
+  await checkNews('2025-02-29', [['2025-02-28', false], ['2025-02', false]]);
+  await checkNews('2026-13-01', [['2026-12-01', false], ['2026-12', false]]);
+  await checkNews('2024-02-29', [['2024-02-29', true], ['2024-02', true], ['2023-11', false]]);
 });
 
 test('本文件覆盖的页面没有未捕获异常和 console error', () => {

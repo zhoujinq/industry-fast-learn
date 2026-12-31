@@ -11,6 +11,17 @@ vm.runInNewContext(src, ctx, { filename: 'data.js' });
 const industries = ctx.window.INDUSTRIES;
 
 const DATE = /^\d{4}-\d{2}(-\d{2})?$/;
+function validCalendarDate(value, allowMonth = false) {
+  if (typeof value !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(value);
+  if (!m) return false;
+  const year = Number(m[1]), month = Number(m[2]);
+  if (month < 1 || month > 12) return false;
+  if (m[3] === undefined) return allowMonth;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return Number(m[3]) >= 1 && Number(m[3]) <= days;
+}
 const isText = (v) => typeof v === 'string' && v.trim().length > 0;
 
 test('data.js 能执行，且 window.INDUSTRIES 是非空数组', () => {
@@ -29,6 +40,7 @@ for (const d of industries ?? []) {
   test(`[${name}] meta 必填字段齐全，snapshot 是日期`, () => {
     for (const k of ['name', 'snapshot', 'version']) assert.ok(isText(d.meta?.[k]), `meta.${k} 缺失`);
     assert.match(d.meta.snapshot, /^\d{4}-\d{2}-\d{2}$/, 'meta.snapshot 应为 YYYY-MM-DD');
+    assert.ok(validCalendarDate(d.meta.snapshot), "meta.snapshot 是不存在的日期：" + d.meta.snapshot);
   });
 
   test(`[${name}] layers：id 唯一，每层有名称和一句话`, () => {
@@ -66,6 +78,7 @@ for (const d of industries ?? []) {
     for (const n of d.news ?? []) {
       assert.ok(lids.has(n.layer), `动态「${n.title}」的 layer「${n.layer}」不存在`);
       assert.match(String(n.date), DATE, `动态「${n.title}」的 date「${n.date}」格式不对`);
+      assert.ok(validCalendarDate(n.date, true), "动态 date 是不存在的日期：" + n.date);
       const day = n.date.length === 7 ? n.date + '-01' : n.date;
       assert.ok(day <= d.meta.snapshot, `动态「${n.title}」日期 ${n.date} 晚于快照 ${d.meta.snapshot}`);
       assert.ok(isText(n.title) && isText(n.body), '动态缺 title/body');

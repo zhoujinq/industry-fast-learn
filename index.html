@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="0.3.0">
+<meta name="app-version" content="0.3.1">
 <title>陌生行业速学</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://miaoda.feishu.cn">
@@ -381,30 +381,96 @@ function highlight(s){
   return out + esc(text.slice(from));
 }
 
+var CJK_START=/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+function separatesSource(u,k,next,paren,full){
+  var rest=u.slice(next,next+80);
+  if(/^https?:\/\//.test(rest) || /^www\.[a-z0-9-]+\.[a-z]{2,}/i.test(rest)) return true;
+  if(/^[\[(（]https?:\/\//.test(rest)) return true;
+  if(/^[《【「『]/.test(rest)) return true;
+  if(/^[（(]/.test(rest) && CJK_START.test(rest.slice(1))) return true;
+  if(!CJK_START.test(rest)) return false;
+  /* 后面仍有路径、参数或锚点结构时，中文前后的标点属于网址本身 */
+  var before=u.slice(0,k);
+  var fragment=before.includes("#");
+  var query=!fragment && before.includes("?");
+  for(var j=next;j<u.length;j++){
+    var c=u.charAt(j);
+    if(/^https?:\/\//.test(u.slice(j,j+8)) || /[《【「『]/.test(c)) break;
+    if(c==="("){paren++;continue;}
+    if(c==="（"){full++;continue;}
+    if(c===")"){if(paren===0)break;paren--;continue;}
+    if(c==="）"){if(full===0)break;full--;continue;}
+    if(c===";" && (u.charAt(k)===";" || CJK_START.test(u.slice(j+1,j+3)))) break;
+    if(c==="/" && !query && !fragment && j+1<u.length) return false;
+    if(c==="?" && !query && !fragment && j+1<u.length) return false;
+    if(c==="#" && !fragment && j+1<u.length) return false;
+    if(c==="&" && query && /^&[^=&\s,;?#]+=/.test(u.slice(j,j+80))) return false;
+  }
+  return true;
+}
+function sourceUrlCut(u){
+  var paren=0, full=0, cut=u.length, body=u.indexOf("://")+3;
+  for(var k=0;k<u.length;k++){
+    var c=u.charAt(k);
+    if(c==="," || c===";"){
+      var next=k+1;
+      while(u.charAt(next)===c) next++;
+      if(k===body){cut=k;break;}
+      if(c===";"){
+        var following=u.charAt(next);
+        if(!following ||
+           (following==="," && /^[,;]+$/.test(u.slice(next))) ||
+           (following===")" && paren===0) ||
+           (following==="）" && full===0)){cut=k;break;}
+      }
+      if(separatesSource(u,k,next,paren,full)){cut=k;break;}
+    }
+    else if(c==="(") paren++;
+    else if(c==="（") full++;
+    else if(c===")"){ if(paren===0){cut=k;break;} paren--; }
+    else if(c==="）"){ if(full===0){cut=k;break;} full--; }
+  }
+  while(cut>0 && u.charAt(cut-1)===",") cut--;
+  return cut;
+}
+function splitSources(text){
+  var parts=[],start=0,m;
+  var re=/https?:\/\/[^\s、，。；》〉】」』”’"<>]+|[；;]/g;
+  while((m=re.exec(text))){
+    if(m[0]==="；" || m[0]===";"){
+      parts.push(text.slice(start,m.index));
+      start=m.index+1;
+      continue;
+    }
+    var body=m[0].indexOf("://")+3;
+    re.lastIndex=m.index+Math.max(body,sourceUrlCut(m[0]));
+  }
+  parts.push(text.slice(start));
+  return parts.map(function(p){return p.trim();}).filter(Boolean);
+}
+function validCalendarDate(value,allowMonth){
+  if(typeof value!=="string") return false;
+  var m=/^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(value);
+  if(!m) return false;
+  var year=Number(m[1]),month=Number(m[2]);
+  if(month<1 || month>12) return false;
+  if(m[3]===undefined) return !!allowMonth;
+  var leap=year%4===0 && (year%100!==0 || year%400===0);
+  var days=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31][month-1];
+  var day=Number(m[3]);
+  return day>=1 && day<=days;
+}
+
 function srcHtml(src){
   if(!src) return "";
-  return String(src).split(/[；;]/).map(function(p){ return p.trim(); }).filter(Boolean)
+  return splitSources(String(src))
     .map(function(p){
       /* 先在原文上找网址，再分别转义，免得转义后的引号和标签被算进网址 */
       var out="", from=0, m;
       /* 网址本身可以含半角逗号；网址末尾的逗号，以及紧挨着下一个网址的逗号，仍是分隔符 */
       var re=/https?:\/\/[^\s、，。》〉】」』”’"<>]+/g;
       while((m=re.exec(p))){
-        var u=m[0], paren=0, full=0, cut=u.length;
-        for(var k=0;k<u.length;k++){
-          var c=u.charAt(k);
-          if(c===","){
-            var next=k+1;
-            while(u.charAt(next)===",") next++;
-            var following=u.slice(next,next+8);
-            if((k===u.indexOf("://") + 3) || /^https?:\/\//.test(following)){cut=k;break;}
-          }
-          else if(c==="(") paren++;
-          else if(c==="（") full++;
-          else if(c===")"){ if(paren===0){cut=k;break;} paren--; }
-          else if(c==="）"){ if(full===0){cut=k;break;} full--; }
-        }
-        while(cut>0 && u.charAt(cut-1)===",") cut--;
+        var u=m[0], cut=sourceUrlCut(u);
         u=u.slice(0,cut);
         var end=m.index+u.length;
         if(/^https?:\/\/$/.test(u) && cut<m[0].length){
@@ -739,7 +805,11 @@ function renderTerms(st){
 /* ── 第 3 步：动态 ────────────────────────────── */
 function renderNews(st){
   head(st,"news");
-  var ev = S.ind.news.slice().sort(function(a,b){ return a.date<b.date?1:-1; });
+  var ev = S.ind.news.filter(function(e){return validCalendarDate(e.date,true);})
+    .sort(function(a,b){ return a.date<b.date?1:-1; });
+  /* 无效日期保留原文，放在有效日期之后，不参与时间排序 */
+  ev=ev.concat(S.ind.news.filter(function(e){return !validCalendarDate(e.date,true);}));
+  var validSnapshot=validCalendarDate(S.ind.meta.snapshot,false);
   if(!ev.length){
     st.insertAdjacentHTML("beforeend", '<div class="empty">这个行业还没有半年动态。</div>');
     nextBtn(st,"quiz","下一步：自检","用几道题确认前三步真的记住了");
@@ -752,7 +822,7 @@ function renderNews(st){
       var d=new Date(e.date), now=new Date(S.ind.meta.snapshot);
       /* 只写到月份时按整月看：该月有任何一天落在最近 90 天内，就算近期动态 */
       if(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.date)) d.setUTCMonth(d.getUTCMonth()+1,0);
-      var fresh = (now-d)/864e5 <= 90;
+      var fresh = validSnapshot && validCalendarDate(e.date,true) && (now-d)/864e5 <= 90;
       var ly = layerOf(e.layer);
       return '<div class="ev'+(fresh?" new":"")+'"><div class="dt">'+esc(e.date)+'</div>'+
         (ly?'<span class="tag">'+esc(ly.name)+' 层</span>':'')+

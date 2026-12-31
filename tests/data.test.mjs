@@ -81,3 +81,13 @@ for (const d of industries ?? []) {
     });
   });
 }
+
+test('程序版本与 README、页面和更新记录一致', () => {
+  const read = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+  const version = read('VERSION').trim();
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  assert.ok(read('README.md').includes('程序版本：v' + version + '（'));
+  assert.ok(read('index.html').includes('<meta name="app-version" content="' + version + '">'));
+  const latest = read('CHANGELOG.md').match(/^## \[([^\]]+)\]/m);
+  assert.equal(latest?.[1], version);
+});

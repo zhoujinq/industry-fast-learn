@@ -322,7 +322,14 @@ async function main() {
     const sorted = dates.slice().sort().reverse();
     check(JSON.stringify(dates) === JSON.stringify(sorted), '动态按时间倒序', dates.join(','));
     const snap = new Date(IND.meta.snapshot);
-    const fresh = IND.news.filter((n) => (snap - new Date(n.date)) / 864e5 <= 90).length;
+    const fresh = IND.news.filter((n) => {
+      let latest = new Date(n.date);
+      if (/^\d{4}-\d{2}$/.test(n.date)) {
+        const [year, month] = n.date.split('-').map(Number);
+        latest = new Date(Date.UTC(year, month, 0));
+      }
+      return (snap - latest) / 864e5 <= 90;
+    }).length;
     check((await count('.ev.new')) === fresh, '距快照 90 天内的 ' + fresh + ' 条标红点', String(await count('.ev.new')));
   });
 

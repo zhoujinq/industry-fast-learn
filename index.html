@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="app-version" content="0.3.0">
 <title>陌生行业速学</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://miaoda.feishu.cn">
@@ -386,16 +387,24 @@ function srcHtml(src){
     .map(function(p){
       /* 先在原文上找网址，再分别转义，免得转义后的引号和标签被算进网址 */
       var out="", from=0, m;
-      var re=/https?:\/\/[^\s、,，。》〉】」』”’"<>]+/g;
+      /* 网址本身可以含半角逗号；网址末尾的逗号，以及紧挨着下一个网址的逗号，仍是分隔符 */
+      var re=/https?:\/\/[^\s、，。》〉】」』”’"<>]+/g;
       while((m=re.exec(p))){
         var u=m[0], paren=0, full=0, cut=u.length;
         for(var k=0;k<u.length;k++){
           var c=u.charAt(k);
-          if(c==="(") paren++;
+          if(c===","){
+            var next=k+1;
+            while(u.charAt(next)===",") next++;
+            var following=u.slice(next,next+8);
+            if((k===u.indexOf("://") + 3) || /^https?:\/\//.test(following)){cut=k;break;}
+          }
+          else if(c==="(") paren++;
           else if(c==="（") full++;
           else if(c===")"){ if(paren===0){cut=k;break;} paren--; }
           else if(c==="）"){ if(full===0){cut=k;break;} full--; }
         }
+        while(cut>0 && u.charAt(cut-1)===",") cut--;
         u=u.slice(0,cut);
         var end=m.index+u.length;
         if(/^https?:\/\/$/.test(u) && cut<m[0].length){
@@ -741,6 +750,8 @@ function renderNews(st){
     '右上角的标签是这条主要动的是剖面哪一层。每条都写了「为什么重要」——只记事实会忘，记住它改变了什么才用得上。</p>'+
     '<div class="tl">'+ev.map(function(e){
       var d=new Date(e.date), now=new Date(S.ind.meta.snapshot);
+      /* 只写到月份时按整月看：该月有任何一天落在最近 90 天内，就算近期动态 */
+      if(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.date)) d.setUTCMonth(d.getUTCMonth()+1,0);
       var fresh = (now-d)/864e5 <= 90;
       var ly = layerOf(e.layer);
       return '<div class="ev'+(fresh?" new":"")+'"><div class="dt">'+esc(e.date)+'</div>'+
